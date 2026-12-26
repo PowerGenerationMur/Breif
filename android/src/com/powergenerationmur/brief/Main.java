@@ -124,6 +124,8 @@ public class Main extends Activity {
             Uri u = Uri.parse(url);
             if (HOST.equals(u.getHost())) return false;
             if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) open(new Intent(Intent.ACTION_VIEW, u));
+            else if ("tel".equals(u.getScheme())) open(new Intent(Intent.ACTION_DIAL, u));
+            else if ("mailto".equals(u.getScheme())) open(new Intent(Intent.ACTION_SENDTO, u));
             return true;
         }
     }
@@ -176,6 +178,19 @@ public class Main extends Activity {
                 @Override
                 public void run() {
                     open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
+                }
+            });
+        }
+
+        /** Opens a broker's own app when it is installed, or its store page. Only packages named in the manifest can be seen. */
+        @JavascriptInterface
+        public void openApp(final String pkg, final String page) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (i == null && page != null && page.startsWith("https://")) i = new Intent(Intent.ACTION_VIEW, Uri.parse(page));
+                    if (i != null) open(i);
                 }
             });
         }

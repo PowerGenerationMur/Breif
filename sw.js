@@ -1,6 +1,6 @@
 /* Offline copy: the newest page when there is a connection, the saved one when there is not (or when it is too slow).
    Touches only its own cache: other apps on the same address keep theirs. */
-const C='brief-7',HOME=new URL('./',self.location).href;
+const C='brief-8',HOME=new URL('./',self.location).href;
 const saved=()=>caches.open(C).then(c=>c.match(HOME));
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.add(new Request(HOME,{cache:'reload'}))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^brief-\d+$/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

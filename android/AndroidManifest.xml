@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.powergenerationmur.brief" android:versionCode="710" android:versionName="7.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.powergenerationmur.brief" android:versionCode="800" android:versionName="8.0.0">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <queries>
+        <package android:name="com.alkarmal.mobileclient" />
+    </queries>
     <!-- allowBackup is off so that the privacy page stays true: nothing leaves the phone by itself -->
     <application android:label="Brief" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
