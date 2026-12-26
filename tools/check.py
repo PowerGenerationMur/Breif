@@ -1,43 +1,40 @@
-"""Replays the real bulletins over data.json with the later sessions removed, and compares the result with what is stored."""
+"""Reads the real bulletins again for every session we hold and compares them with data.json. Changes nothing."""
 import copy, json, sys
 import update as u
 
 full = json.loads(u.FILE.read_text())
 html = u.get(u.LIST).decode("utf-8", "replace").replace("\\/", "/")
-import re
-links = {}
-for x in re.findall(r"https?://(?:uploads\.)?isc\.gov\.iq/upload/\d{4}/\d{2}/\d{2}/\w+\.pdf", html):
-    links["-".join(re.search(r"/(\d{4})/(\d{2})/(\d{2})/", x).groups())] = x
-days = [x for x in sorted(links) if full['ses'][0] <= x]
-print("bulletins on the page:", days)
-raw = {}
-for day in days:
-    try:
-        raw[day] = list(u.lines(u.bulletin(links[day])))
-    except Exception as e:
-        print(day, "unreadable", e)
-bad = 0
-for i, day in enumerate(full["ses"]):
-    if not i or day not in raw:
+have, bad = {}, 0
+for up, path in sorted({(f"{m[2]}-{m[3]}-{m[4]}", m[1]) for m in u.LINK.finditer(html)}):
+    if up >= full["ses"][0]:
+        try:
+            parts = u.split(u.lines(u.bulletin(path)))
+            print(up, path, "session " + parts[0][0] + f", {len(parts)} markets" if parts else "not a daily bulletin")
+            if parts:
+                have[parts[0][0]] = parts
+        except Exception as e:
+            print(up, path, "ERROR", e)
+            bad += 1
+for i, day in enumerate(full["ses"][1:], 1):
+    if day not in have:
+        print(day, "NO BULLETIN FOUND")
+        bad += 1
         continue
     d = copy.deepcopy(full)
     prev = full["ses"][i - 1]
-    d["ses"] = d["ses"][:i]
-    d["ix"] = [r for r in d["ix"] if r[0] <= prev]
-    d["px"] = {k: [r for r in v if r[0] <= prev] for k, v in d["px"].items()}
-    why = u.add(d, day, raw[day], {}, prev)
-    want = {k: next((r for r in v if r[0] == day), None) for k, v in full["px"].items()}
-    want = {k: r for k, r in want.items() if r}
-    got = {k: v[-1] for k, v in d["px"].items() if v and v[-1][0] == day} if not why else {}
-    diff = {k: (want.get(k), got.get(k)) for k in set(want) | set(got) if want.get(k) != got.get(k)}
-    ix = next(r for r in full["ix"] if r[0] == day)[1]
-    print(day, why or "read", "stocks", len(got), "of", len(want), "index", d["ix"][-1][1] if not why else None, "stored", ix, "counts", u.counts(raw[day]), (full.get("day") or {}).get(day))
-    for k, v in sorted(diff.items()):
-        print("   ", k, "stored", v[0], "read", v[1])
-    bad += bool(why)
-if "--raw" in sys.argv:
-    for q in ("2026-12-15", "2026-12-21", "2026-12-23"):
-        print("RAW", q)
-        for r in raw[q]:
-            print(" ¦ ".join(r))
+    d["ses"], d["ix"] = d["ses"][:i], [r for r in d["ix"] if r[0] <= prev]
+    d["px"] = {k: h for k, v in d["px"].items() if (h := [r for r in v if r[0] <= prev])}
+    try:
+        u.add(d, day, have[day])
+    except ValueError as e:
+        print(day, "REFUSED", e)
+        bad += 1
+        continue
+    want = {k: r for k, v in full["px"].items() for r in v if r[0] == day}
+    got = {k: v[-1] for k, v in d["px"].items() if v[-1][0] == day}
+    ix = next(r for r in full["ix"] if r[0] == day)
+    print(day, len(got), "stocks, we hold", len(want), "| index", d["ix"][-1], ix, "|", d["day"][day], full.get("day", {}).get(day))
+    for k in sorted(set(want) | set(got)):
+        if want.get(k) != got.get(k):
+            print("   ", k, "held", want.get(k), "read", got.get(k))
 sys.exit(bool(bad))

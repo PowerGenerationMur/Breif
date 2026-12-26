@@ -1,20 +1,30 @@
-"""Adds new sessions to data.json from the Iraqi Securities Commission's daily bulletins.
+"""Adds new sessions to data.json from the Iraqi Securities Commission's daily bulletins, and from nothing else.
 
 Every number must prove itself before it is stored:
-  a price row     change % printed in the bulletin == close / previous close - 1
-  a stock         the previous close must equal the close we stored for the session before, when we have it
-  the index       the opening value must equal the last ISX60 close we stored
-A bulletin that fails adds no prices. The session is still marked, with its index value when the second
-source has it, so the next bulletin can be checked and the app never calls a two-session move a daily one.
+  the session     the date is the one printed on the bulletin; weekly and other files on the page are passed over
+  the index       close - opening == the points printed, and the opening == the last close we stored
+  a price row     close / previous close - 1 == the change % printed
+  a stock         its close is the same everywhere it appears, and its previous close is the one we stored
+  the totals      the figure at the head of each market == the one at the foot of its table
+A bulletin that fails adds nothing. If a session is missing, the gap is marked, so the app never calls
+a two-session move a daily one.
 """
-import collections, io, json, pathlib, re, sys, time, unicodedata, urllib.request
+import datetime, io, json, pathlib, re, sys, time, unicodedata, urllib.request
 
 LIST = "https://isc.gov.iq/reports/daily"
-TOTALS = "https://iraqsm.com/data/index.json"  # IQWealth, free to use with attribution: session totals only
 FILE = pathlib.Path(__file__).resolve().parent.parent / "data.json"
 KEEP = 60
+LINK = re.compile(r"https?://(?:uploads\.)?isc\.gov\.iq(/upload/(\d{4})/(\d{2})/(\d{2})/\w+\.pdf)")
 NUM = re.compile(r"^-?\d{1,3}(?:,\d{3})*(?:\.\d+)?$|^-?\d+(?:\.\d+)?$")
 TICK = re.compile(r"^[A-Z]{4}$")
+
+# The labels as the PDF gives them: letters in the order they are drawn, left to right
+DATED = "خيراتب"
+OPEN, CLOSE, POINTS = "حاتتفلاا", "قلاغلاا", ")هطقن(ريغتلا"
+SHARES, VALUE = ["ةلوادتملا", "مهسلاا"], ["لوادتلا", "ةميق"]
+TRADED, TRADES = ["ةلوادتملا", "تاكرشلا"], ["تاقفصلا"]
+MOVES = ["ةعفترملا"], ["ةضفخنملا"], ["هرقتسملا"]
+SUM = ["يلكلا", "عومجم"]
 
 
 def get(url):
@@ -23,9 +33,9 @@ def get(url):
         return f.read()
 
 
-def bulletin(url):
+def bulletin(path):
     """The Commission lists each file on two of its own hosts, and either can stop answering for a while."""
-    path = url.split("isc.gov.iq", 1)[1]
+    last = ""
     for wait in (0, 20, 60):
         time.sleep(wait)
         for host in ("https://isc.gov.iq", "https://uploads.isc.gov.iq"):
@@ -47,6 +57,7 @@ def num(t):
 
 
 def lines(pdf):
+    """rows of (x, word), top to bottom and left to right"""
     import pdfplumber
 
     with pdfplumber.open(io.BytesIO(pdf)) as doc:
@@ -59,139 +70,177 @@ def lines(pdf):
                 else:
                     rows.append([y, [w]])
             for _, ws in rows:
-                yield [w["text"].strip() for w in sorted(ws, key=lambda w: w["x0"])]
+                out = []
+                for w in sorted(ws, key=lambda w: w["x0"]):
+                    t = unicodedata.normalize("NFKC", w["text"].strip())
+                    m = re.fullmatch(r"([\d,.]+)([A-Z]{4})", t)  # a figure printed up against the symbol
+                    out += [(w["x0"], m[1]), (w["x1"], m[2])] if m else [(w["x0"], t)]
+                yield out
 
 
-def groups(words):
-    """numbers that belong to each ticker: the ones between it and the next ticker, in either direction"""
-    at = [i for i, t in enumerate(words) if TICK.match(t)]
-    for k, i in enumerate(at):
-        left = [num(t) for t in words[(at[k - 1] + 1 if k else 0):i]]
-        right = [num(t) for t in words[i + 1:(at[k + 1] if k + 1 < len(at) else len(words))]]
-        yield words[i], [v for v in left[::-1] if v is not None], [v for v in right if v is not None]
+def label(row, words):
+    """the number printed just left of a label"""
+    ts = [t for _, t in row]
+    for i in range(1, len(ts) - len(words) + 1):
+        if ts[i:i + len(words)] == words:
+            return num(ts[i - 1])
+    return None
 
 
-def parse(rows):
-    price, act = {}, collections.defaultdict(list)
-    flat = []
-    for ws in rows:
-        flat += [v for v in map(num, ws) if v is not None]
-        for y, *sides in groups(ws):
-            for g in sides:
-                if len(g) < 3:
-                    continue
-                a, b, c = g[:3]
-                if a > 0 and b > 0 and a != b and abs((b / a - 1) * 100 - c) <= 0.06:
-                    price[y] = (a, b)
-                elif a >= 1 and 0 <= b <= 100 and 0 < c < 5000 and a > c:
-                    act[y].append((a, c))
-                else:
-                    continue
-                break
-    return price, act, flat
+def first(rows, words):
+    return next((v for v in (label(r, words) for r in rows) if v is not None), None)
 
 
-def index(flat, last):
-    """ISX60 opens where it closed; its points and percent must agree with the close"""
-    s = {round(v, 2) for v in flat}
-    if round(last, 2) not in s:
-        return None
-    ok = [c for c in s if abs(c / last - 1) < 0.12 and c != round(last, 2)
-          and any(abs(abs(c - last) - abs(p)) < 0.011 for p in s) and any(abs(abs(c / last - 1) * 100 - abs(p)) < 0.011 for p in s)]
-    return ok[0] if len(ok) == 1 else None
-
-
-def counts(rows):
-    """rose, fell and unchanged, one figure for each of the three regular markets, added up"""
+def split(rows):
+    """[(date, rows)] for each market in the file; nothing when it is not a daily bulletin"""
     out = []
-    for label in ("المرتفعة", "المنخفضة", "المستقر"):
-        got = []
-        for ws in rows:
-            for i, t in enumerate(ws):
-                u = unicodedata.normalize("NFKC", t)
-                if label not in u and label not in u[::-1]:
-                    continue
-                m = re.search(r"\d+", u) or next((re.fullmatch(r"\d+", ws[j]) for j in (i - 1, i + 1) if 0 <= j < len(ws) and ws[j].isdigit()), None)
-                if m:
-                    got.append(int(m[0]))
-        if len(got) < 3:
-            return None
-        out.append(sum(got[:3]))
+    for r in rows:
+        ts = [t for _, t in r]
+        if DATED in ts and re.fullmatch(r"\d{4}/\d{1,2}/\d{1,2}", ts[0]):
+            y, m, d = map(int, ts[0].split("/"))
+            out.append((f"{y}-{m:02}-{d:02}", ts, []))
+        elif out:
+            out[-1][2].append(r)
     return out
 
 
-def totals():
-    try:
-        return {str(x["date"])[:10]: x for x in json.loads(get(TOTALS))["sessions"]}
-    except Exception as e:
-        print("::notice::session totals not available:", e)
-        return {}
+def groups(row):
+    """each symbol with the numbers printed between it and whatever stands left of it"""
+    at = [i for i, (_, t) in enumerate(row) if TICK.match(t)]
+    for i in at:
+        g, j = [], i - 1
+        while j >= 0 and (v := num(row[j][1])) is not None:
+            g.append(v)
+            j -= 1
+        yield row[i][0], row[i][1], g
 
 
-def add(d, day, rows, tot, before):
-    price, act, flat = parse(rows)
-    if len(price) < 4 or len(act) < 6:
-        return f"too few rows ({len(price)} prices, {len(act)} active)"
-    follows = before == d["ses"][-1]
-    opening = d["ix"][-1][1] if d["ix"][-1][0] == before else float((tot.get(before) or {}).get("isx60") or 0)
-    ix = index(flat, opening) if opening else None
-    if ix is None:
-        return "ISX60 did not check out"
-    prev, new = d["ses"][-1], {}
-    for y in set(price) | set(act):
-        close = price[y][1] if y in price else act[y][0][1]
-        if any(abs(c - close) > 1e-9 for _, c in act[y]):
-            return f"{y}: two different closes"
-        h = d["px"].get(y)
-        if follows and h and h[-1][0] == prev and y in price and abs(h[-1][1] - price[y][0]) > 1e-9:
-            return f"{y}: previous close {price[y][0]} but we stored {h[-1][1]}"
-        big = sorted({a for a, _ in act[y]})
-        fit = min(((abs(a / b / close - 1), a, b) for a in big for b in big if a != b), default=(1, 0, 0))
-        val, qty = fit[1:] if fit[0] < 0.25 else (0, 0)
-        new[y] = [day, close, int(val), int(qty), price[y][0] if y in price else 0]
+def market(rows):
+    """one market: {symbol: [previous, close]}, {symbol: {'v': value, 'q': shares}}, closes seen, totals"""
+    price, act, seen = {}, [], {}
+    for r in rows:
+        for x, y, g in groups(r):
+            if len(g) != 3:
+                continue
+            a, b, c = g
+            if a > 0 and b > 0 and a != b and abs((b / a - 1) * 100 - c) <= 0.06:
+                price[y] = (a, b)
+                seen.setdefault(y, set()).add(b)
+            elif a >= 1 and 0 <= b <= 100 and 0 < c:
+                act.append((x, y, a))
+                seen.setdefault(y, set()).add(c)
+    # two tables side by side, one by value and one by shares: value / shares must come out near the price
+    col = {}
+    if act:
+        mid = (min(x for x, *_ in act) + max(x for x, *_ in act)) / 2
+        sides = [{y: a for x, y, a in act if (x > mid) == s} for s in (False, True)]
+        both = set(sides[0]) & set(sides[1])
+        votes = sum(1 if abs(sides[0][y] / sides[1][y] / max(seen[y]) - 1) < abs(sides[1][y] / sides[0][y] / max(seen[y]) - 1) else -1
+                    for y in both if sides[0][y] != sides[1][y])
+        if votes:
+            for k, s in zip("vq" if votes > 0 else "qv", sides):
+                for y, a in s.items():
+                    col.setdefault(y, {})[k] = a
+    tot = {"q": first(rows, SHARES), "v": first(rows, VALUE), "n": first(rows, TRADES), "t": first(rows, TRADED), "m": [first(rows, w) for w in MOVES]}
+    foot = [num(r[i - 1][1]) for r in rows for i in range(1, len(r) - 1) if [t for _, t in r[i:i + 2]] == SUM]
+    if tot["v"] not in foot or tot["q"] not in foot:
+        raise ValueError("the totals at the head and the foot of a market differ")
+    return price, col, seen, tot
+
+
+def index(rows):
+    """[(opening, close)] for ISX60 then ISX15, each proved by the points printed under it"""
+    out = []
+    for r in rows:
+        ts = [t for _, t in r]
+        for lab, slot in ((OPEN, "o"), (CLOSE, "c"), (POINTS, "p")):
+            if lab in ts and ts.index(lab) and (v := num(ts[ts.index(lab) - 1])) is not None:
+                if slot == "o":
+                    out.append({})
+                if out:
+                    out[-1].setdefault(slot, v)
+        if len(out) == 2 and len(out[1]) == 3:
+            break
+    if len(out) != 2 or any(len(o) != 3 or abs(o["c"] - o["o"] - o["p"]) > 0.011 for o in out):
+        raise ValueError("the index did not check out")
+    return [(o["o"], o["c"]) for o in out]
+
+
+def add(d, day, parts):
+    """adds one session, or raises ValueError and leaves d as it was"""
+    if len(parts) < 3 or any(p[0] != day for p in parts):
+        raise ValueError("not three markets of one day")
+    (opened, ix), (_, ix15) = index(parts[0][2])
+    prev, follows = d["ses"][-1], abs(opened - d["ix"][-1][1]) < 0.011
+    eve = str(datetime.date.fromisoformat(day) - datetime.timedelta(1))
+    if not follows and eve <= prev:
+        raise ValueError(f"opened at {opened} but we stored a close of {d['ix'][-1][1]}")
+    new, val, trades, traded, moves = {}, 0, 0, 0, [0, 0, 0]
+    for _, title, rows in parts:
+        price, col, seen, tot = market(rows)
+        if None in (tot["v"], tot["n"]):
+            raise ValueError("a total is missing")
+        val, trades = val + tot["v"], trades + tot["n"]
+        if any("OTC" in t for t in title):
+            continue  # companies that are not listed on the exchange: in the session's totals only
+        if tot["t"] is None or None in tot["m"] or sum(tot["m"]) != tot["t"]:
+            raise ValueError("rose, fell and unchanged do not add up to the companies traded")
+        traded, moves = traded + tot["t"], [a + b for a, b in zip(moves, tot["m"])]
+        for y, cs in seen.items():
+            if len(cs) > 1 or y in new:
+                raise ValueError(f"{y}: two different closes")
+            c, was = max(cs), price.get(y, (0,))[0]
+            h = d["px"].get(y)
+            if follows and was and h and h[-1][0] == prev and abs(h[-1][1] - was) > 1e-9:
+                raise ValueError(f"{y}: previous close {was} but we stored {h[-1][1]}")
+            new[y] = [day, c, int(col.get(y, {}).get("v", 0)), int(col.get(y, {}).get("q", 0)), was]
+    if len(new) < 6:
+        raise ValueError(f"only {len(new)} stocks")
+    if not follows:
+        d["ses"].append(eve)
     for y, r in new.items():
-        d["px"].setdefault(y, []).append(r)
-        d["px"][y] = d["px"][y][-KEEP:]
+        d["px"][y] = (d["px"].get(y, []) + [r])[-KEEP:]
     d["ses"] = (d["ses"] + [day])[-KEEP:]
-    t = tot.get(day) or {}
-    if abs(float(t.get("isx60") or 0) - ix) > 0.011:
-        t = {}  # the two sources disagree about the session: keep the bulletin, leave the totals out
-    d["ix"] = (d["ix"] + [[day, ix, t.get("isx15") or 0, round(t.get("valueIqd") or 0), t.get("trades") or 0, t.get("traded") or 0]])[-250:]
-    n = counts(rows)
-    if n and t and sum(n) == t.get("traded"):
-        d.setdefault("day", {})[day] = n
-    return ""
+    d["ix"] = (d["ix"] + [[day, ix, ix15, round(val), int(trades), int(traded)]])[-250:]
+    d.setdefault("day", {})[day] = [int(m) for m in moves]
+    d["day"] = {k: v for k, v in d["day"].items() if k in d["ses"]}
 
 
 def main():
     d = json.loads(FILE.read_text())
-    html = get(LIST).decode("utf-8", "replace")
-    links = {}
-    for u in re.findall(r"https?://(?:uploads\.)?isc\.gov\.iq/upload/\d{4}/\d{2}/\d{2}/\w+\.pdf", html.replace("\\/", "/")):
-        links["-".join(re.search(r"/(\d{4})/(\d{2})/(\d{2})/", u).groups())] = u
-    if not links:
-        sys.exit("No bulletin links on the page. Its layout may have changed.")
-    done, tot = 0, totals()
-    days = sorted(links)
-    for day in [x for x in days if x > d["ses"][-1]]:
-        i = days.index(day)
+    html = get(LIST).decode("utf-8", "replace").replace("\\/", "/")
+    found = sorted({(f"{m[2]}-{m[3]}-{m[4]}", m[1]) for m in LINK.finditer(html)})
+    if not found:
+        sys.exit("::error::No bulletin links on the page. Its layout may have changed.")
+    today, trouble, ready = datetime.date.today(), [], {}
+    for up, path in found:
+        if up < d["ses"][-1]:
+            continue
         try:
-            why = add(d, day, list(lines(bulletin(links[day]))), tot, days[i - 1] if i else d["ses"][-1])
+            parts = split(lines(bulletin(path)))
         except Exception as e:
-            why = f"could not be read ({e})"
-        if why:
-            t = tot.get(day)
-            print(f"::warning::{day}: no prices added, {why}")
-            if not t:
-                break  # nothing to mark it with; try again next time
-            d["ses"] = (d["ses"] + [day])[-KEEP:]
-            d["ix"] = (d["ix"] + [[day, t["isx60"], t.get("isx15") or 0, round(t.get("valueIqd") or 0), t.get("trades") or 0, t.get("traded") or 0]])[-250:]
-        else:
-            print(day, "added")
-        done += 1
+            trouble.append(f"{up}: {e}")
+            if isinstance(e, OSError) and (today - datetime.date.fromisoformat(up)).days < 4:
+                break  # it may answer next time, and the sessions must go in in order
+            continue
+        if parts and parts[0][0] > d["ses"][-1]:
+            ready[parts[0][0]] = parts
+    done = 0
+    for day in sorted(ready):
+        try:
+            add(d, day, ready[day])
+            print(day, "added,", sum(h[-1][0] == day for h in d["px"].values()), "stocks")
+            done += 1
+        except ValueError as e:
+            trouble.append(f"{day}: {e}")
     if done:
         FILE.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
-    print("sessions:", done)
+    print("sessions added:", done, "| latest:", d["ses"][-1])
+    if (today - datetime.date.fromisoformat(d["ses"][-1])).days > 10:
+        trouble.append(f"no new session since {d['ses'][-1]}")
+    for t in trouble:
+        print("::error::" + t)
+    sys.exit(bool(trouble))
 
 
 if __name__ == "__main__":
