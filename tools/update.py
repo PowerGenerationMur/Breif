@@ -7,7 +7,7 @@ Every number must prove itself before it is stored:
 A bulletin that fails adds no prices. The session is still marked, with its index value when the second
 source has it, so the next bulletin can be checked and the app never calls a two-session move a daily one.
 """
-import collections, io, json, pathlib, re, sys, unicodedata, urllib.request
+import collections, io, json, pathlib, re, sys, time, unicodedata, urllib.request
 
 LIST = "https://isc.gov.iq/reports/daily"
 TOTALS = "https://iraqsm.com/data/index.json"  # IQWealth, free to use with attribution: session totals only
@@ -19,8 +19,24 @@ TICK = re.compile(r"^[A-Z]{4}$")
 
 def get(url):
     r = urllib.request.Request(url, headers={"User-Agent": "Brief daily prices (github.com/PowerGenerationMur/Breif)"})
-    with urllib.request.urlopen(r, timeout=60) as f:
+    with urllib.request.urlopen(r, timeout=25) as f:
         return f.read()
+
+
+def bulletin(url):
+    """The Commission lists each file on two of its own hosts, and either can stop answering for a while."""
+    path = url.split("isc.gov.iq", 1)[1]
+    for wait in (0, 20, 60):
+        time.sleep(wait)
+        for host in ("https://isc.gov.iq", "https://uploads.isc.gov.iq"):
+            try:
+                pdf = get(host + path)
+                if pdf[:5] == b"%PDF-":
+                    return pdf
+                last = "not a PDF"
+            except OSError as e:
+                last = e
+    raise OSError(f"neither host sent it: {last}")
 
 
 def num(t):
@@ -160,7 +176,7 @@ def main():
     for day in [x for x in days if x > d["ses"][-1]]:
         i = days.index(day)
         try:
-            why = add(d, day, list(lines(get(links[day]))), tot, days[i - 1] if i else d["ses"][-1])
+            why = add(d, day, list(lines(bulletin(links[day]))), tot, days[i - 1] if i else d["ses"][-1])
         except Exception as e:
             why = f"could not be read ({e})"
         if why:

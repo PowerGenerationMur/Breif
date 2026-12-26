@@ -8,12 +8,12 @@ import re
 links = {}
 for x in re.findall(r"https?://(?:uploads\.)?isc\.gov\.iq/upload/\d{4}/\d{2}/\d{2}/\w+\.pdf", html):
     links["-".join(re.search(r"/(\d{4})/(\d{2})/(\d{2})/", x).groups())] = x
-days = sorted(links)
+days = [x for x in sorted(links) if full['ses'][0] <= x]
 print("bulletins on the page:", days)
 raw = {}
 for day in days:
     try:
-        raw[day] = list(u.lines(u.get(links[day])))
+        raw[day] = list(u.lines(u.bulletin(links[day])))
     except Exception as e:
         print(day, "unreadable", e)
 bad = 0

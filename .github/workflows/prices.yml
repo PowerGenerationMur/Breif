@@ -10,10 +10,11 @@ concurrency: prices
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pdfplumber==0.11.4
-      - run: timeout 150 python -u tools/probe.py
+      - run: python -u tools/check.py --raw
