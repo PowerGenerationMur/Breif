@@ -36,7 +36,8 @@ for i, day in enumerate(full["ses"]):
         print("   ", k, "stored", v[0], "read", v[1])
     bad += bool(why)
 if "--raw" in sys.argv:
-    print("RAW", days[-1])
-    for r in raw[days[-1]]:
-        print(" ¦ ".join(r))
+    for q in ("2026-12-15", "2026-12-21", "2026-12-23"):
+        print("RAW", q)
+        for r in raw[q]:
+            print(" ¦ ".join(r))
 sys.exit(bool(bad))
