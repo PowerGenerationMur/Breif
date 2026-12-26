@@ -14,7 +14,7 @@ def no(name, d, day):
     try: u.add(d, day, P[day]); print("GAP", name, "ACCEPTED - WRONG")
     except ValueError as e: print("GAP", name, "refused:", e, "| untouched", json.dumps(d) == a)
 d = cut("2026-12-22"); d["ix"][-1][1] += .5; no("wrong index", d, "2026-12-23")
-d = cut("2026-12-22"); d["px"]["HTVM"][-1][1] += .1; no("wrong previous close", d, "2026-12-23")
+d = cut("2026-12-22"); d["px"]["IBSD"][-1][1] += .1; no("wrong previous close", d, "2026-12-23")
 d = cut("2026-12-22"); q = copy.deepcopy(P["2026-12-23"]); keep = P["2026-12-23"]
 P["2026-12-23"] = q[:2]; no("missing market", d, "2026-12-23")
 for r in q[0][2]:
