@@ -16,4 +16,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pdfplumber==0.11.4
-      - run: python tools/check.py --raw
+      - run: timeout 150 python -u tools/probe.py
