@@ -30,6 +30,12 @@ After changing `index.html`, raise `versionCode` in `android/AndroidManifest.xml
 
 Accounts are optional and free: a name and a password, no email and no phone number. The password never leaves the phone. Shares, orders and settings are locked on the phone and stored locked in the Cloudflare D1 database `brief-iq-users`, so nobody who opens the database can read them. The recovery code shown at sign-up is the only way back after a forgotten password; nobody can reset it.
 
+Leaving the app signs you out. The portfolio stays on the phone locked with the account's own key, and the password opens it with or without internet. Doors that Brief opens itself (the broker, a call, sharing, choosing a file) leave two minutes to come back.
+
+## Dictionary and winter
+
+`f/words-*.json` holds most of the dictionary and is downloaded once, when the page is first opened. The snow, the lights and the hat on the logo end by themselves on 21 March 2027.
+
 After every deploy `tools/site.mjs` checks that the service answers. If it prints `BAD api 503`, join the database by hand: Cloudflare, Workers & Pages, brief-iq, Settings, Bindings, add D1 with the name `DB` and the database `brief-iq-users`, then run the action again.
 
 ## Data and rights
