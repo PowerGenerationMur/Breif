@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <color name="stone">#ff212428</color>
-<style name="App" parent="android:Theme.Material.Light.NoActionBar">
+<style name="App" parent="android:Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/stone</item>
     <item name="android:statusBarColor">@color/stone</item>
     <item name="android:navigationBarColor">@color/stone</item>
