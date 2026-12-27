@@ -5,6 +5,11 @@ The Iraq Stock Exchange on your phone, in Arabic and English: official closing p
 Open it: https://powergenerationmur.github.io/Breif/  
 Android app: [Brief.apk](https://powergenerationmur.github.io/Breif/Brief.apk), Android 7 or newer
 
+
+## Its address on Cloudflare
+
+`.github/workflows/site.yml` copies the app, the prices and `Brief.apk` to a free Cloudflare account after every change and every price update. `/get` is the page to send people: it shows an iPhone or an Android phone its own steps. It needs the repository secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit).
+
 ## Files
 
 | File | What it is |

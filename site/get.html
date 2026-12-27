@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#363a3f">
+<title>Brief</title><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="description" content="أسعار سوق العراق للأوراق المالية من النشرة الرسمية، ومحفظتك وأوامرك في مكان واحد">
+<meta property="og:title" content="Brief"><meta property="og:description" content="أسعار سوق العراق للأوراق المالية من النشرة الرسمية، ومحفظتك وأوامرك في مكان واحد"><meta property="og:image" content="icon.png">
+<style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{min-height:100svh;display:grid;align-content:center;justify-items:center;padding:36px 24px max(36px,env(safe-area-inset-bottom));background:#363a3f;color:#fff8f0;font:18px/1.75 system-ui,"Segoe UI",Tahoma,sans-serif}
+main{width:min(420px,100%);display:grid;gap:14px}
+.top{display:flex;align-items:center;gap:18px}.top img{width:84px;height:84px;border-radius:20px}
+h1{font-size:40px;line-height:1.1}h2{font-size:21px}
+.what{color:#d9d6d1;max-width:36ch}
+section{display:grid;gap:14px;padding-top:16px;border-top:1px solid #5a6067}
+.go{display:grid;place-items:center;min-height:56px;border-radius:14px;background:#dca92f;color:#212428;font-weight:700;font-size:19px;text-decoration:none;transition:transform .15s}
+.go:active{transform:scale(.97)}
+ol{padding-inline-start:1.4em;display:grid;gap:8px}li::marker{color:#f0c665;font-weight:700}
+button{justify-self:start;min-height:44px;margin-top:10px;background:none;border:1px solid #8e949b;color:inherit;border-radius:12px;padding:6px 18px;font:inherit;font-size:16px;cursor:pointer}
+:focus-visible{outline:3px solid #fcd9b9;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.go{transition:none}}
+</style></head><body><main>
+<div class="top"><img src="icon.png" alt="" width="84" height="84"><h1 dir="ltr">Brief</h1></div>
+<p class="what" id="what"></p>
+<section id="iphone" hidden><h2></h2><a class="go" href="./"></a><ol></ol></section>
+<section id="android" hidden><h2></h2><a class="go" href="Brief.apk"></a><ol></ol></section>
+<button id="lang" type="button"></button></main>
+<script>
+const T={ar:{what:'أسعار سوق العراق للأوراق المالية من النشرة الرسمية، ومحفظتك وأوامرك في مكان واحد. مجاني وبلا حساب.',lang:'English',
+iphone:['آيفون','افتح Brief',['افتح هذه الصفحة في Safari، ثم اضغط الزر أعلاه.','اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».','افتح Brief من شاشتك مثل أي تطبيق.']],
+android:['أندرويد','نزّل التطبيق',['بعد التنزيل، افتح الملف Brief.apk.','إذا طلب الهاتف الإذن، اسمح للمتصفح بتثبيت التطبيقات.','اضغط «تثبيت»، ثم افتح Brief.']]},
+en:{what:'Iraq Stock Exchange prices from the official bulletin, with your portfolio and orders in one place. Free, no account.',lang:'عربي',
+iphone:['iPhone','Open Brief',['Open this page in Safari, then tap the button above.','Tap Share, then Add to Home Screen.','Open Brief from your Home Screen like any app.']],
+android:['Android','Download the app',['When it has downloaded, open the file Brief.apk.','If your phone asks, allow your browser to install apps.','Tap Install, then open Brief.']]}};
+const U=navigator.userAgent,on=/Android/.test(U)?['android']:/iPhone|iPad|iPod/.test(U)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?['iphone']:['iphone','android'],$=i=>document.getElementById(i);
+let L=/^en/.test(navigator.language)?'en':'ar';
+const draw=()=>{const t=T[L];document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';$('what').textContent=t.what;$('lang').textContent=t.lang;$('lang').lang=L==='ar'?'en':'ar';
+for(const k of['iphone','android']){const e=$(k),[h,b,l]=t[k];e.hidden=!on.includes(k);e.querySelector('h2').textContent=h;e.querySelector('.go').textContent=b;e.querySelector('ol').replaceChildren(...l.map(x=>Object.assign(document.createElement('li'),{textContent:x})))}};
+$('lang').onclick=()=>{L=L==='ar'?'en':'ar';draw()};draw();
+</script></body></html>

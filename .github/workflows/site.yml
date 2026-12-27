@@ -1,0 +1,22 @@
+name: Put the site on Cloudflare
+# Copies the app, the prices and the Android app to the owner's free Cloudflare account (tools/site.mjs).
+# It needs the repository secret CLOUDFLARE_API_TOKEN with "Cloudflare Pages: Edit".
+on:
+  push:
+    branches: [main]
+    paths: [index.html, sw.js, data.json, Brief.apk, site/**, tools/site.mjs, .github/workflows/site.yml]
+  workflow_run: # the price updater's own commits do not start other actions, so follow it
+    workflows: [Daily prices]
+    types: [completed]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", NAME: brief-iq }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }
+      - run: node tools/site.mjs
