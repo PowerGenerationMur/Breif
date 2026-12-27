@@ -2,7 +2,7 @@
 // "node tools/site.mjs folder" only gathers the files, to look at them here.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-const { CLOUDFLARE_API_TOKEN: token, NAME = 'brief-iq' } = process.env, OUT = '_site';
+const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account, NAME = 'brief-iq' } = process.env, OUT = '_site';
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT); cpSync('site', OUT, { recursive: true });
 for (const f of ['index.html', 'sw.js', 'data.json', 'Brief.apk']) cpSync(f, OUT + '/' + f);
 if (process.argv[2] === 'folder') process.exit();
@@ -11,12 +11,11 @@ const api = async (path, body) => {
   const r = await fetch('https://api.cloudflare.com/client/v4/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30000) }), x = await r.json();
   if (!x.success) throw Object.assign(Error(`${path.replace(/[0-9a-f]{32}/g, '…')}: HTTP ${r.status} ${JSON.stringify(x.errors)}`), { status: r.status }); return x.result;
 };
-const accounts = await api('accounts'); if (accounts.length !== 1) throw Error(`the token reaches ${accounts.length} accounts, and must reach one`);
-const at = `accounts/${accounts[0].id}/pages/projects`; console.log('::add-mask::' + accounts[0].id);
+const at = `accounts/${account}/pages/projects`; // a token for Pages alone cannot look the account up, so site.yml names it
 const project = await api(at + '/' + NAME).catch(e => { if (e.status !== 404) throw e; return api(at, { name: NAME, production_branch: 'main' }) });
 const base = `https://${project.subdomain}/`, get = OUT + '/get.html';
 writeFileSync(get, readFileSync(get, 'utf8').replace('og:image" content="', '$&' + base)); // WhatsApp and Telegram want the whole address of the picture
-execFileSync('npx', ['--yes', 'wrangler@4.177.0', 'pages', 'deploy', OUT, '--project-name=' + NAME, '--branch=main', '--commit-dirty=true'], { stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: accounts[0].id } });
+execFileSync('npx', ['--yes', 'wrangler@4.177.0', 'pages', 'deploy', OUT, '--project-name=' + NAME, '--branch=main', '--commit-dirty=true'], { stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account } });
 console.log('::notice::Brief is at ' + base);
 // What the address serves must be what we just sent, byte for byte.
 let bad = 0;

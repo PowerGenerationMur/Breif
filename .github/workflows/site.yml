@@ -15,7 +15,7 @@ jobs:
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", NAME: brief-iq }
+    env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: 15492066fc43bf0b55a58af3fdc970d4, NAME: brief-iq }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: main }
