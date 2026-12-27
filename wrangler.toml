@@ -1,0 +1,9 @@
+# Used by tools/site.mjs. The names here are addresses, not secrets.
+name = "brief-iq"
+pages_build_output_dir = "_site"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brief-iq-users"
+database_id = "a2abcdaa-5e9e-414a-acd8-500e8dd41697"

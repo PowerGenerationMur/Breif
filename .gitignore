@@ -1,3 +1,4 @@
 *.p12
+.wrangler/
 __pycache__/
 _site/

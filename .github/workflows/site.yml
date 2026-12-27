@@ -4,7 +4,7 @@ name: Put the site on Cloudflare
 on:
   push:
     branches: [main]
-    paths: [index.html, sw.js, data.json, Brief.apk, site/**, tools/site.mjs, .github/workflows/site.yml]
+    paths: [index.html, sw.js, data.json, icon.png, f/**, Brief.apk, site/**, wrangler.toml, tools/site.mjs, .github/workflows/site.yml]
   workflow_run: # the price updater's own commits do not start other actions, so follow it
     workflows: [Daily prices]
     types: [completed]

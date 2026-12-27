@@ -55,6 +55,7 @@ public class Main extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false); /* the opening plays its few notes by itself */
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new Phone(), "BriefAndroid");
@@ -111,6 +112,14 @@ public class Main extends Activity {
             if ("/".equals(u.getPath()) || "/index.html".equals(u.getPath())) {
                 try {
                     return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                } catch (IOException e) {
+                    /* falls through to not found */
+                }
+            }
+            String p = u.getPath() == null ? "" : u.getPath();
+            if (p.matches("/(f/[a-z0-9-]+\\.woff2|icon\\.png)")) {
+                try {
+                    return new WebResourceResponse(p.endsWith("png") ? "image/png" : "font/woff2", null, getAssets().open(p.substring(1)));
                 } catch (IOException e) {
                     /* falls through to not found */
                 }

@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")"
 JAR=${JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
-B=$(mktemp -d); mkdir "$B/assets" "$B/classes"; cp ../index.html "$B/assets/"
+B=$(mktemp -d); mkdir "$B/assets" "$B/classes"; cp -r ../index.html ../icon.png ../f "$B/assets/"; rm -f "$B/assets/f/LICENSE.txt"
 aapt2 compile --dir res -o "$B/res.zip"
 aapt2 link -I "$JAR" --manifest AndroidManifest.xml -A "$B/assets" --java "$B/gen" -o "$B/a.apk" "$B/res.zip"
 javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$B/classes" src/com/powergenerationmur/brief/Main.java

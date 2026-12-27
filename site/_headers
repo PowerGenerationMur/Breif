@@ -1,5 +1,14 @@
+/*
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
 /data.json
   Cache-Control: no-cache
+/new.json
+  Cache-Control: no-cache
+/f/*
+  Cache-Control: public, max-age=31536000, immutable
+/icon.png
+  Cache-Control: public, max-age=604800
 /Brief.apk
   Content-Type: application/vnd.android.package-archive
   Content-Disposition: attachment; filename="Brief.apk"

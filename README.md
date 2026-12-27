@@ -14,15 +14,23 @@ Android app: [Brief.apk](https://brief-iq.pages.dev/Brief.apk), Android 7 or new
 
 | File | What it is |
 |---|---|
-| `index.html` | The whole app, fonts included. No build step and no server |
+| `index.html`, `f/`, `icon.png` | The whole app, its fonts and its icon. `index.html` is minified |
+| `site/_worker.js`, `tools/schema.sql`, `wrangler.toml` | The accounts service, its tables, and the name of its database |
 | `data.json` | Prices. `.github/workflows/prices.yml` runs `tools/update.py` after every session and adds the new bulletin. To compare what we hold with the bulletins again, run the action by hand and tick *check* |
+| `new.json` | Made on every deploy: the last three sessions alone, about 2 KB, so a phone does not download all the prices again |
 | `sw.js` | Lets the site open offline |
 | `Brief.apk`, `android/` | The same page inside a small Android app, and its source |
 | `docs/broker-link.md` | What a broker would provide for a direct link |
 
 GitHub runs the daily update free for a public repository. To run it by hand: Actions, Daily prices, Run workflow. GitHub pauses scheduled runs after 60 days with no commits; the daily commits normally prevent that.
 
-After changing `index.html`, raise `versionCode` in `android/AndroidManifest.xml` and build the app again with the same signing key. New prices need no new app: it downloads `data.json` itself.
+After changing `index.html`, raise `versionCode` in `android/AndroidManifest.xml` and build the app again with the same signing key. New prices need no new app: it downloads them itself.
+
+## Accounts
+
+Accounts are optional and free: a name and a password, no email and no phone number. The password never leaves the phone. Shares, orders and settings are locked on the phone and stored locked in the Cloudflare D1 database `brief-iq-users`, so nobody who opens the database can read them. The recovery code shown at sign-up is the only way back after a forgotten password; nobody can reset it.
+
+After every deploy `tools/site.mjs` checks that the service answers. If it prints `BAD api 503`, join the database by hand: Cloudflare, Workers & Pages, brief-iq, Settings, Bindings, add D1 with the name `DB` and the database `brief-iq-users`, then run the action again.
 
 ## Data and rights
 
@@ -43,6 +51,6 @@ Brief does not execute trades, hold money or give advice. Ask a lawyer whether y
 
 1. Use your own domain. Ad networks commonly refuse shared addresses such as `github.io`, and GitHub Pages is not meant for commercial sites.
 2. Apply to AdSense with that domain. Put the `ads.txt` file that Google gives you at the root of the domain.
-3. In `index.html`, find `const ADS` and paste the publisher id and the three slot ids. The spaces are already there, away from every buy, sell and answer button, and the Privacy page switches to its ads wording by itself.
+3. In `index.html`, find `const ADS` and paste the publisher id and the three slot ids. The spaces are already there on the lines between sections, reading "Ads. Will be here..." and away from every buy, sell and answer button, and the Privacy page switches to its ads wording by itself.
 4. For visitors from Europe and the UK, turn on Google's consent message in AdSense under Privacy and messaging.
 5. The Android app never shows these web ads, because Google requires its own app setup for them: AdMob, or the WebView API for Ads.

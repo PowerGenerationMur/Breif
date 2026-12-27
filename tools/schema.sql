@@ -1,0 +1,6 @@
+-- The accounts database (Cloudflare D1, "brief-iq-users"). No password, email, phone number or readable portfolio is ever here.
+CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, n TEXT NOT NULL UNIQUE, show TEXT NOT NULL, salt TEXT NOT NULL, a TEXT NOT NULL, ra TEXT NOT NULL, k TEXT NOT NULL, rk TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, blob TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (h TEXT PRIMARY KEY, u INTEGER NOT NULL, at INTEGER NOT NULL, back INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sessions_u ON sessions (u, at);
+CREATE TABLE IF NOT EXISTS tries (k TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS tries_k ON tries (k, at);
