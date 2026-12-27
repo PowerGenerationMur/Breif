@@ -2,13 +2,13 @@
 
 The Iraq Stock Exchange on your phone, in Arabic and English: official closing prices, your portfolio, and orders prepared for your licensed broker. A question mark beside a number opens something you can move until it makes sense.
 
-Open it: https://powergenerationmur.github.io/Breif/  
-Android app: [Brief.apk](https://powergenerationmur.github.io/Breif/Brief.apk), Android 7 or newer
+Open it: https://brief-iq.pages.dev/ (send people https://brief-iq.pages.dev/get)  
+Android app: [Brief.apk](https://brief-iq.pages.dev/Brief.apk), Android 7 or newer
 
 
 ## Its address on Cloudflare
 
-`.github/workflows/site.yml` copies the app, the prices and `Brief.apk` to a free Cloudflare account after every change and every price update. `/get` is the page to send people: it shows an iPhone or an Android phone its own steps. It needs the repository secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit).
+`.github/workflows/site.yml` copies the app, the prices and `Brief.apk` to a free Cloudflare account after every change and every price update. `/get` is the page to send people: it shows an iPhone or an Android phone its own steps. It needs the repository secret `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit). The first address, on GitHub Pages, stays open and shows people the new one.
 
 ## Files
 
