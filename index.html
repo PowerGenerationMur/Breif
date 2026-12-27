@@ -129,7 +129,7 @@ input[type=range]:focus-visible{outline-offset:0;border-radius:8px}
 .ad{min-height:280px;margin-block:30px;display:grid;align-content:center;background:var(--soft);border-radius:12px;padding:22px;gap:8px;overflow:hidden}.ad.on{padding:8px;align-content:start}.ad small{color:var(--mut);font-size:14px}
 .fct{display:grid;gap:8px}.fct .big{color:var(--fact)}
 .tst button{pointer-events:auto}.tst{pointer-events:none;position:fixed;z-index:80;inset-inline:16px;bottom:calc(var(--nh,64px) + 32px);margin-inline:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));background:var(--deep);color:var(--pearl);box-shadow:0 0 0 1px var(--gold),0 14px 34px #0006;padding:10px 18px;border-radius:9px;display:flex;gap:14px;align-items:center;animation:up .3s}.tst button{border:0;background:var(--gold);color:var(--deep);border-radius:7px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:700}
-.ft{padding-block:26px;font-size:15px;color:var(--mut);display:grid;gap:8px}.ft nav{display:flex;flex-wrap:wrap;gap:0 18px}.ft a{min-height:44px;display:inline-flex;align-items:center}
+.ft{padding-block:26px;font-size:15px;color:var(--mut);display:grid;gap:8px}.ft nav{display:flex;flex-wrap:wrap;gap:0 18px}.ft a{min-height:44px;display:inline-flex;align-items:center}.ft .by{justify-self:start;color:var(--mut)}
 /* a stone opens into its lesson */
 ::view-transition-group(piece){animation-duration:.52s;animation-timing-function:cubic-bezier(.25,1.12,.35,1)}::view-transition-old(piece),::view-transition-new(piece){height:100%;width:100%;object-fit:cover;overflow:clip;border-radius:14px}
 /* sections: the page you leave sinks back and dims, the next one glides over it */
@@ -210,7 +210,7 @@ h3 a{display:inline-flex;align-items:center;min-height:44px}.alc{display:flex;ga
 const ADS={client:'',slots:{home:'',lesson:'',more:''}};
 /* set only inside the Android app: sharing, saving a file and copying go through the phone. Web ads stay off there. */
 const PH=window.BriefAndroid||null;
-const VERSION='8.2.1',SITE='https://brief-iq.pages.dev/',OLD='https://powergenerationmur.github.io/Breif/',REPO='https://github.com/PowerGenerationMur/Breif';
+const VERSION='8.2.2',SITE='https://brief-iq.pages.dev/',OLD='https://powergenerationmur.github.io/Breif/',REPO='https://github.com/PowerGenerationMur/Breif';
 
 /* ---------- small helpers ---------- */
 const $=id=>document.getElementById(id),app=$('app');
@@ -449,16 +449,27 @@ function vOver(){const w=Math.round(worth()),b=Math.round(bench(DAYS)),g=w/CASH*
  $('ag').onclick=()=>{start();show()};$('sm').onclick=()=>{start(R.code,R.fr);show()};$('sh').onclick=()=>share(A(`أنهيت سوق Brief وعندي ${n(w)} من الدنانير الوهمية. هل تغلبني؟`,`I finished a Brief market with ${n(w)} pretend dinars. Can you beat me?`),base()+'#duel-'+R.code+'-'+w)}
 const base=()=>/^https?:$/.test(location.protocol)&&!window.claude&&!PH?location.href.split(/[?#]/)[0]:SITE;
 
+/* ---------- the way back ---------- */
+/* Back walks one section at a time, the way they stand in the bar: Learn, Portfolio, Orders, Market, Overview, then out.
+   K is the list of pages behind this one, itself last; every history entry carries its own. Moving to a section rebuilds that list. */
+let K=null,NQ=null,NX=null;const hs=()=>location.hash.slice(1)||'overview',putK=(add,k)=>{K=k;history[add?'pushState':'replaceState']({k},'','#'+k[k.length-1])};
+function nav(h){if(BK){const f=AF;AF=()=>{if(f)f();nav(h)};return}if(NQ){NX=h;return}if(h===hs()&&!inSh())return;
+ const i=TABS.findIndex(t=>t[0]===h),w=i>=0?TABS.slice(0,i+1).map(t=>t[0]):K.includes(h)?K.slice(0,K.indexOf(h)+1):[...K,h];let c=0;while(c<K.length&&c<w.length&&K[c]===w[c])c++;
+ const at=c===w.length?c-1:Math.min(c,K.length-1),d=K.length-1-at+(inSh()?1:0),fin=()=>{try{let n=c;if(n<w.length&&n<K.length){n++;putK(0,w.slice(0,n))}for(;n<w.length;n++)putK(1,w.slice(0,n+1));K=w}catch(e){location.hash=h;return}travel();const x=NX;NX=null;if(x)nav(x)};
+ if(!d)return fin();NQ=fin;history.go(-d);setTimeout(()=>{if(NQ===fin){NQ=NX=null;location.hash=h}},900)}
+addEventListener('popstate',()=>{if(NQ){const f=NQ;NQ=null;return f()}const s=history.state;if(s&&s.k){K=s.k;return}K=[...K,hs()];try{history.replaceState({k:K},'')}catch(e){}});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||a.target)return;const h=a.getAttribute('href').slice(1);if(h){e.preventDefault();nav(h)}});
+
 /* ---------- sheets ---------- */
 /* an open sheet adds one history entry, so the phone's back button closes it and nothing else */
 let SOFF=null,SF=null,BK=false,AF=null;const shut=()=>closeSheet(),inSh=()=>{try{return!!(history.state&&history.state.sh)}catch(e){return false}};
 function sheet(t,h,f){dropSheet();$('tst').hidden=true;const o=document.createElement('div');o.className='ov';o.id='ov';o.innerHTML=`<div class="sh" role="dialog" aria-modal="true" aria-labelledby="sht"><div class="row sp" style="flex-wrap:nowrap"><h2 id="sht">${esc(t)}</h2><button class="x" type="button" aria-label="${A('إغلاق','Close')}">×</button></div>${h}</div>`;SF=document.activeElement;SO=true;document.body.append(o);document.body.style.overflow='hidden';o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.x'))closeSheet()});
  o.addEventListener('keydown',e=>{if(e.key==='Escape')return closeSheet();if(e.key!=='Tab')return;const a=[...o.querySelectorAll('button:not(:disabled),input,select,textarea,a[href]')];if(!a.length)return;if(e.shiftKey&&document.activeElement===a[0]){e.preventDefault();a[a.length-1].focus()}else if(!e.shiftKey&&document.activeElement===a[a.length-1]){e.preventDefault();a[0].focus()}});const gr=o.querySelector('.row.sp'),bx=o.firstElementChild;gr.style.touchAction='none';gr.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const y=e.clientY,mv=q=>{bx.style.transform=`translateY(${Math.max(0,q.clientY-y)}px)`},up=q=>{gr.removeEventListener('pointermove',mv);if(q.type==='pointerup'&&q.clientY-y>90)closeSheet();else bx.style.transform=''};try{gr.setPointerCapture(e.pointerId)}catch(x){}gr.addEventListener('pointermove',mv);gr.addEventListener('pointerup',up,{once:true});gr.addEventListener('pointercancel',up,{once:true})});
- o.querySelector('.x').focus();if(f)f(o.firstElementChild);if(!inSh())try{history.pushState({sh:1},'')}catch(e){}}
+ o.querySelector('.x').focus();if(f)f(o.firstElementChild);if(!inSh())try{history.pushState({sh:1,k:K},'')}catch(e){}}
 function dropSheet(){const o=$('ov');if(!o)return false;if(SOFF){SOFF();SOFF=null}o.remove();SO=false;document.body.style.overflow='';const h=SF&&SF.isConnected&&SF!==document.body?SF:app.querySelector('h1');if(h)h.focus({preventScroll:true});return true}
 /* f runs once the extra history entry is gone */
 function closeSheet(f){if(dropSheet()&&inSh()&&!BK){BK=true;AF=f||null;history.back()}else if(f)f()}
-addEventListener('popstate',()=>{if(!BK){if(!inSh())dropSheet();return}BK=false;const f=AF;AF=null;if($('ov'))try{history.pushState({sh:1},'')}catch(e){}if(f)f()});
+addEventListener('popstate',()=>{if(!BK){if(!inSh())dropSheet();return}BK=false;const f=AF;AF=null;if($('ov'))try{history.pushState({sh:1,k:K},'')}catch(e){}if(f)f()});
 function ask(t,m,y,f){sheet(t,`<p>${esc(m)}</p><div class="g2"><button class="btn bd" type="button" id="ay">${esc(y)}</button><button class="btn o" type="button" id="an">${A('رجوع','Go back')}</button></div>`,el=>{el.querySelector('#ay').onclick=()=>closeSheet(f);el.querySelector('#an').onclick=shut})}
 
 /* ---------- learn ---------- */
@@ -512,7 +523,8 @@ const PAGES={
  terms(){sub(A('شروط الاستعمال','Terms of use'),`<p class="lead">${A('Brief يعرض معلومات ويجهّز أوامرك. ليس وسيطاً ولا مستشاراً مالياً، ولا يستلم أموالاً، ولا يوصي بشراء أو بيع أي سهم.','Brief shows information and prepares your orders. It is not a broker or a financial adviser, takes no money, and never recommends buying or selling any share.')}</p><ul><li>${A('الأسعار أسعار إغلاق وقد تتأخر أو تحوي خطأ. تأكد من السعر عند وسيطك قبل أي أمر.','Prices are closing prices and can be late or wrong. Check the price with your broker before any order.')}</li><li>${A('حفظ الأمر هنا لا يرسله إلى السوق. الأمر يصبح نافذاً فقط حين يقبله وسيطك المرخص.','Saving an order here does not send it to the market. It takes effect only when your licensed broker accepts it.')}</li><li>${A('حساب العمولة والربح يعتمد على الأرقام التي تكتبها. كشف وسيطك هو المرجع.','Fees and gains are worked out from the numbers you type. Your broker’s statement is the reference.')}</li><li>${A('الاستثمار قد يخسر جزءاً من مالك أو كله. راجع مستشاراً مرخصاً قبل أن تقرر.','Investing can lose some or all of your money. Speak to a licensed adviser before you decide.')}</li><li>${A('نقدّم التطبيق كما هو، ونصلح الأخطاء حين نعرف بها.','The app is provided as is, and we fix mistakes when we learn of them.')}</li></ul>`)}
 };
 function sub(t,h){app.innerHTML=`<section class="fld slab" style="padding-block:10px 22px"><div class="in"><a class="bkb" href="#more">${back}${A('الإعدادات','Settings')}</a><h1 tabindex="-1">${t}</h1></div></section><section class="in fld stk doc">${h}</section>`}
-const foot=()=>`<footer class="ft"><p>${A('معلومات فقط، وليست نصيحة استثمار.','Information only, not investment advice.')}</p><nav aria-label="${A('روابط','Links')}"><a href="#sources">${A('المصادر','Sources')}</a><a href="#privacy">${A('الخصوصية','Privacy')}</a><a href="#terms">${A('الشروط','Terms')}</a></nav></footer>`;
+const BY='<a class="by" dir="ltr" lang="en" href="mailto:murtada.mihyawi@gmail.com">Powered By: Murtada Mihyawi</a>';
+const foot=()=>`<footer class="ft"><p>${A('معلومات فقط، وليست نصيحة استثمار.','Information only, not investment advice.')}</p><nav aria-label="${A('روابط','Links')}"><a href="#sources">${A('المصادر','Sources')}</a><a href="#privacy">${A('الخصوصية','Privacy')}</a><a href="#terms">${A('الشروط','Terms')}</a></nav>${BY}</footer>`;
 
 /* ---------- the real market. Closing prices come from the Iraqi Securities Commission's daily bulletins.
    A row in px is [date, close, value traded, shares traded, previous close]; 0 means the bulletin did not print it ---------- */
@@ -607,7 +619,7 @@ function vOverview(){const T=Object.keys(D.px).map(Q).filter(q=>!q.old&&q.k!=nul
  <div class="stones">${wt?`<a class="stone w2 go" href="#orders"><h2>${A('أوامر تنتظر','Orders waiting')}</h2><b class="big">${n(wt)}</b></a>`:''}
  ${wl.length?mv(wl,A('أتابعها','Watching')):''}${mv(up,A('الأكثر ارتفاعاً','Biggest rises'))}${mv(dn,A('الأكثر انخفاضاً','Biggest falls'))}
  <div class="stone"><h2>${A('الدولار','Dollar')} ${ex('usd')}</h2><b class="big md">${n(m.usd[0])}</b><span class="sm">${A('السوق الموازي','Parallel rate')}<br>${A('الرسمي','Official')} ${n(m.cbi[0])}</span></div><div class="stone"><h2>${A('ذهب 21','Gold 21k')}</h2><b class="big md">${n(m.g21[0])}</b><span class="sm">${A('للغرام','per gram')}<br>${A('المثقال','Mithqal')} ${n(m.g21[0]*5)}</span></div></div>
- <div class="ft"><p>${A(`أسعار إغلاق ${wday(last())}، وليست لحظية.`,`Closing prices of ${wday(last())}, not live.`)} ${ISC()}. ${A('الدولار والذهب:','Dollar and gold:')} <a href="https://iraqsm.com" rel="noopener">IQWealth (iraqsm.com)</a>${A('، حتى',', as of')} ${dtx(m.g21[1])}.</p><button class="lk" type="button" id="rf" style="justify-self:start">${A('حدّث الأسعار','Update prices')}</button><p>${A('معلومات فقط، وليست نصيحة استثمار.','Information only, not investment advice.')}</p></div></section>`;
+ <div class="ft"><p>${A(`أسعار إغلاق ${wday(last())}، وليست لحظية.`,`Closing prices of ${wday(last())}, not live.`)} ${ISC()}. ${A('الدولار والذهب:','Dollar and gold:')} <a href="https://iraqsm.com" rel="noopener">IQWealth (iraqsm.com)</a>${A('، حتى',', as of')} ${dtx(m.g21[1])}.</p><button class="lk" type="button" id="rf" style="justify-self:start">${A('حدّث الأسعار','Update prices')}</button><p>${A('معلومات فقط، وليست نصيحة استثمار.','Information only, not investment advice.')}</p>${BY}</div></section>`;
  mineOn();$('rf').onclick=()=>window.claude?toast(A('التحديث يعمل في الموقع والتطبيق، وليس في هذه المعاينة.','Updating works on the site and in the app, not in this preview.')):refresh(true)}
 /* ---------- market ---------- */
 const F={q:'',s:'val',c:''},AC=['#7d9a86','#b9a07a','#d98f5c','#b9cdd2','#dca92f','#e9c5a2','#8fa6a0','#a9adb3','#c9b8a4'],av=y=>{const c=(D.co[y]||[])[2]||'S',k='BTISHANVO'.indexOf(c);return `<span class="em" style="background:${AC[k]};color:#212428" aria-hidden="true">${esc(y.slice(0,2))}</span>`};
@@ -688,24 +700,24 @@ function hold(){const P=book(TX),H=Object.keys(P).filter(k=>P[k].q>0).map(k=>{co
 /* ---------- routing ---------- */
 let VIEW='overview',OFF=null;
 const TABS=[['overview',['نظرة عامة','Overview'],'<path d="M3 17c3-1 4-6 7-6s4 4 6 1 3-6 5-7"/><path d="M4 21h16"/>'],['market',['السوق','Market'],'<path d="M5 20V11M12 20V4M19 20v-6"/>'],['orders',['أوامري','Orders'],'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>'],['shares',['محفظتي','Portfolio'],'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 11h18M16 15.500h2"/>'],['learn',['تعلّم','Learn'],'<path d="M12 6.500C10 4.800 6.500 4.300 3 5v13.500c3.500-.7 7-.2 9 1.500 2-1.700 5.500-2.200 9-1.500V5c-3.500-.7-7-.2-9 1.500Z"/><path d="M12 6.500V20"/>']];
-const go=h=>{if(location.hash==='#'+h)show();else location.hash=h};
+const go=h=>{if(!NQ&&hs()===h)show();else nav(h)};
 function chrome(){const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';$('lg').textContent=lang==='ar'?'English':'العربية';$('lg').lang=lang==='ar'?'en':'ar';$('skip').textContent=A('إلى المحتوى','Skip to content');$('gr').setAttribute('aria-label',A('الإعدادات','Settings'));const t=['lesson','practice','dictionary'].includes(VIEW)?'learn':VIEW==='stock'?'market':VIEW==='brokers'?'orders':['overview','market','orders','shares','learn'].includes(VIEW)?VIEW:'';$('nav').setAttribute('aria-label',A('الأقسام','Sections'));const nv=$('nav');if(nv.dataset.l!==lang){nv.dataset.l=lang;nv.innerHTML='<u aria-hidden="true"></u>'+TABS.map(x=>`<a href="#${x[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x[2]}</svg><span>${L(x[1])}</span></a>`).join('')}nv.style.setProperty('--dir',lang==='ar'?-1:1);{const k=TABS.findIndex(x=>x[0]===t);nv.classList.toggle('off',k<0);if(k>=0)nv.style.setProperty('--i',k)}nv.querySelectorAll('a').forEach((a,k)=>TABS[k][0]===t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
 const MAIN={overview:vOverview,market:vMarket,orders:vOrders,shares:vShares,learn:vLearn,practice:vPractice,brokers:vBrokers};
 const hasP=h=>Object.prototype.hasOwnProperty.call(PAGES,h);
 let first=true;
 function show(keep){let h=location.hash.slice(1),m;if(OFF){OFF();OFF=null}SCR.length=0;app.onclick=null;dropSheet();clearInterval(RT);
- if(m=/^duel-([A-HJ-NP-Z2-9]{4})-(\d{1,9})$/.exec(h)){const c=m[1],f=+m[2];try{history.replaceState(null,'','#practice')}catch(e){}h='practice';VIEW='practice';if(R&&!R.over&&!R.fresh&&R.day>0){chrome();vPractice();R.paused=true;paint();return ask(A('عندك جولة لم تنتهِ','You have an unfinished round'),A('قبول التحدي ينهيها.','Accepting the challenge ends it.'),A('اقبل التحدي','Accept'),()=>{R={fresh:1,code:c,fr:f};saveR();show()})}R={fresh:1,code:c,fr:f};saveR()}
+ if(m=/^duel-([A-HJ-NP-Z2-9]{4})-(\d{1,9})$/.exec(h)){const c=m[1],f=+m[2];try{putK(0,[...K.slice(0,-1),'practice']);AT=location.hash}catch(e){}h='practice';VIEW='practice';if(R&&!R.over&&!R.fresh&&R.day>0){chrome();vPractice();R.paused=true;paint();return ask(A('عندك جولة لم تنتهِ','You have an unfinished round'),A('قبول التحدي ينهيها.','Accepting the challenge ends it.'),A('اقبل التحدي','Accept'),()=>{R={fresh:1,code:c,fr:f};saveR();show()})}R={fresh:1,code:c,fr:f};saveR()}
  if((m=/^lesson-([a-z]+)$/.exec(h))&&LES.some(l=>l.id===m[1])){VIEW='lesson';chrome();vLesson(m[1])}else if((m=/^stock-([A-Z]{3,6})$/.exec(h))&&D.co[m[1]]){VIEW='stock';chrome();vStock(m[1])}else{VIEW=Object.prototype.hasOwnProperty.call(MAIN,h)||hasP(h)?h:'overview';chrome();(MAIN[VIEW]||PAGES[VIEW])()}
  document.body.dataset.v=VIEW;
  const T=app.querySelector('h1');document.title=VIEW==='overview'||!T?'Brief':T.textContent+' · Brief';runAds();app.querySelectorAll('input[type=range]').forEach(fill);if(!keep&&!first){window.scrollTo(0,0);if(T)T.focus({preventScroll:true})}first=false}
 function setLang(l){lang=l;try{localStorage.setItem('brief_lang',l)}catch(e){}moved();const y=scrollY;show(true);window.scrollTo(0,y)}
-load();look();loadR();
+load();look();loadR();{const s=history.state;K=s&&s.k&&s.k[s.k.length-1]===hs()?s.k:[hs()];if(!(s&&s.k))try{history.replaceState({k:K},'')}catch(e){}}
 $('lg').onclick=()=>setLang(lang==='ar'?'en':'ar');$('skip').onclick=e=>{e.preventDefault();const h=app.querySelector('h1');if(h)h.focus()};
 /* moving between pages: sections slide past each other like cards, and what you tap opens into its page and folds back */
 let AT=location.hash,UA=false;
 const ROOT=document.documentElement,tabI=h=>TABS.findIndex(t=>t[0]===(h.slice(1)||'overview')),ltr=()=>lang==='ar'?-1:1;
 addEventListener('popstate',e=>{UA=!!e.hasUAVisualTransition});
-function travel(){const h=location.hash,from=AT,a=tabI(from),b=tabI(h),ua=UA;AT=h;UA=false;const still=()=>{app.style.transform='';ROOT.classList.remove('drag')};if(calm()||document.hidden||ua){still();return show()}
+function travel(){if(location.hash===AT){UA=false;return}const h=location.hash,from=AT,a=tabI(from),b=tabI(h),ua=UA;AT=h;UA=false;const still=()=>{app.style.transform='';ROOT.classList.remove('drag')};if(calm()||document.hidden||ua){still();return show()}
  const kind=a>=0&&b>=0?'tab':b>=0||(a<0&&from.startsWith('#stock-'))?'out':'in';ROOT.dataset.go=kind;ROOT.style.setProperty('--sx',(b>=a?1:-1)*ltr());
  if(!document.startViewTransition){still();show();app.animate(kind==='tab'?[{transform:`translateX(${(b>=a?1:-1)*ltr()*60}%)`,opacity:0},{transform:'none',opacity:1}]:[{transform:kind==='in'?'scale(.94) translateY(24px)':'scale(1.05)',opacity:0},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1)'});return}
  const pick=x=>x&&/^#[a-zA-Z-]+$/.test(x)?[...app.querySelectorAll(`a[href="${x}"]:not(.btn):not(.bkb)`)].find(e=>{const r=e.getBoundingClientRect();return r.bottom>60&&r.top<innerHeight}):null,t=kind==='tab'?null:pick(h),nm=(e,v)=>{if(e)e.style.viewTransitionName=v};let c=null;nm(t,'piece');clearInterval(RT);
@@ -713,7 +725,7 @@ function travel(){const h=location.hash,from=AT,a=tabI(from),b=tabI(h),ua=UA;AT=
 /* the page follows the finger from one section to the next, and the marker in the bar goes with it */
 let SW=null,SWT=-1e4;app.addEventListener('click',e=>{if(performance.now()-SWT<350){e.preventDefault();e.stopPropagation()}},true);const NOSW='.scr,input,select,textarea,.chips,.toy,.seg,details[open] pre,#kg,.mvd';
 const swEnd=(e,ok)=>{const w=SW;SW=null;if(!w||!w.on)return;const nv=$('nav'),pk=$('pk'),v=Math.abs(w.dx)/Math.max(1,e.timeStamp-w.t);nv.classList.remove('drag');pk.hidden=true;SWT=performance.now();
- if(ok&&w.to>=0&&w.to<TABS.length&&(Math.abs(w.dx)>innerWidth*.26||v>.55&&Math.abs(w.dx)>44)){buzz(10);location.hash=TABS[w.to][0];return}
+ if(ok&&w.to>=0&&w.to<TABS.length&&(Math.abs(w.dx)>innerWidth*.26||v>.55&&Math.abs(w.dx)>44)){buzz(10);nav(TABS[w.to][0]);return}
  nv.style.setProperty('--i',w.i);const f=app.style.transform;app.style.transform='';ROOT.classList.remove('drag');if(app.animate)app.animate([{transform:f},{transform:'none'}],{duration:460,easing:'cubic-bezier(.2,1.35,.4,1)'})};
 app.addEventListener('pointerdown',e=>{SW=null;if(e.pointerType!=='touch'||!e.isPrimary||SO||calm()||e.clientX<26||e.clientX>innerWidth-26||e.target.closest(NOSW))return;const i=tabI(location.hash);if(i>=0&&TABS[i][0]===VIEW)SW={x:e.clientX,y:e.clientY,t:e.timeStamp,i,id:e.pointerId,dx:0}});
 app.addEventListener('pointermove',e=>{const w=SW;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;if(!w.on){if(Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)){SW=null;return}if(Math.abs(dx)<14||Math.abs(dx)<Math.abs(dy)*1.5)return;w.on=true;w.x=e.clientX;w.t=e.timeStamp;ROOT.classList.add('drag');$('nav').classList.add('drag');try{app.setPointerCapture(e.pointerId)}catch(x){}return}
