@@ -36,6 +36,10 @@ Five minutes out of the app signs you out. The portfolio stays on the phone lock
 
 Tapping the name opens it. Its pictures (`f/ar-*.webp`, `f/en-*.webp`) are taken from the app itself with example holdings and are downloaded only when someone looks at them.
 
+## Appearance
+
+Settings, Language and appearance: dark, light or the phone's own setting, six colours, four text sizes, the first page to open, and the parts of the overview with their order. The choices stay on the phone.
+
 ## Dictionary and winter
 
 `f/words-*.json` holds most of the dictionary and is downloaded once, when the page is first opened. The snow, the lights and the hat on the logo end by themselves on 21 March 2027.
