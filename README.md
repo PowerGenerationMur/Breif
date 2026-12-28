@@ -30,11 +30,11 @@ After changing `index.html`, raise `versionCode` in `android/AndroidManifest.xml
 
 Accounts are optional and free: a name and a password, no email and no phone number. The password never leaves the phone. Shares, orders and settings are locked on the phone and stored locked in the Cloudflare D1 database `brief-iq-users`, so nobody who opens the database can read them. The recovery code shown at sign-up is the only way back after a forgotten password; nobody can reset it.
 
-Five minutes out of the app signs you out. The portfolio stays on the phone locked with the account's own key, and the password opens it with or without internet.
+The moment the app goes out of sight, everything of the reader's in the phone's storage is replaced by one box locked with the account's own key. Coming back within five minutes to an app that is still running goes on; anything else, and every fresh start, asks for the password. It works with or without internet.
 
 ## The About page
 
-Tapping the name opens it. Its pictures (`f/ar-*.webp`, `f/en-*.webp`) are taken from the app itself with example holdings and are downloaded only when someone looks at them.
+Tapping the name opens it. The film in it (`f/film-*.webp`) is the app recorded using itself with example holdings, and is downloaded only when someone opens that card.
 
 ## Appearance
 
