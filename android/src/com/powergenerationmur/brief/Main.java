@@ -117,9 +117,9 @@ public class Main extends Activity {
                 }
             }
             String p = u.getPath() == null ? "" : u.getPath();
-            if (p.matches("/(f/[a-z0-9-]+\\.(woff2|png|json)|icon\\.png)")) {
+            if (p.matches("/(f/[a-z0-9-]+\\.(woff2|png|json|webp)|icon\\.png)")) {
                 try {
-                    return new WebResourceResponse(p.endsWith("png") ? "image/png" : p.endsWith("json") ? "application/json" : "font/woff2", null, getAssets().open(p.substring(1)));
+                    return new WebResourceResponse(p.endsWith("png") ? "image/png" : p.endsWith("webp") ? "image/webp" : p.endsWith("json") ? "application/json" : "font/woff2", null, getAssets().open(p.substring(1)));
                 } catch (IOException e) {
                     /* falls through to not found */
                 }

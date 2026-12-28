@@ -30,7 +30,11 @@ After changing `index.html`, raise `versionCode` in `android/AndroidManifest.xml
 
 Accounts are optional and free: a name and a password, no email and no phone number. The password never leaves the phone. Shares, orders and settings are locked on the phone and stored locked in the Cloudflare D1 database `brief-iq-users`, so nobody who opens the database can read them. The recovery code shown at sign-up is the only way back after a forgotten password; nobody can reset it.
 
-Leaving the app signs you out. The portfolio stays on the phone locked with the account's own key, and the password opens it with or without internet. Doors that Brief opens itself (the broker, a call, sharing, choosing a file) leave two minutes to come back.
+Five minutes out of the app signs you out. The portfolio stays on the phone locked with the account's own key, and the password opens it with or without internet.
+
+## The About page
+
+Tapping the name opens it. Its pictures (`f/ar-*.webp`, `f/en-*.webp`) are taken from the app itself with example holdings and are downloaded only when someone looks at them.
 
 ## Dictionary and winter
 
