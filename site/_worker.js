@@ -1,7 +1,8 @@
 /* Brief accounts. Runs only for /api/* (see _routes.json); the app itself is plain files.
    The phone turns the password into two keys (600,000 rounds of PBKDF2). One proves who you are and is what arrives here,
    where only a salted hash of it is kept. The other never leaves the phone: it locks the portfolio, so what is stored cannot be read here. */
-import { learn, ground, prompt, strange, tidy, plainFacts, direct, polish } from './bot.mjs';
+import { learn, ground, prompt, strange, tidy, plainFacts, direct, polish, work, prune, mood } from './bot.mjs';
+import { wants, look } from './out.mjs';
 const DAY = 864e5, KEEP = 180 * DAY, MAX = 200000;
 const ORIGINS = ['https://brief-iq.pages.dev', 'https://appassets.androidplatform.net', 'https://powergenerationmur.github.io'];
 const B64 = n => new RegExp(`^[A-Za-z0-9_-]{${n}}$`), KEY = B64(43), WRAP = B64(80), BLOB = /^[A-Za-z0-9_-]+$/;
@@ -22,7 +23,7 @@ async function book(env, origin) {
 }
 const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Error('too slow')), ms) })]).finally(() => clearTimeout(t)) };
 async function think(env, m, messages, cold, ms = 13000) {
-  const r = await within(env.AI.run(m, { messages, max_completion_tokens: 900, temperature: cold ? 0 : .2, chat_template_kwargs: { enable_thinking: false }, ...(m.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}) }), ms);
+  const r = await within(env.AI.run(m, { messages, max_completion_tokens: 1500, temperature: cold ? 0 : .2, chat_template_kwargs: { enable_thinking: false }, ...(m.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}) }), ms);
   const t = r?.choices?.[0]?.message?.content ?? r?.response ?? ''; if (!String(t).trim()) throw Error('empty answer'); return String(t);
 }
 const spent = e => /neurons|allocation|4006|daily free/i.test(String(e?.message || e));
@@ -65,19 +66,23 @@ async function handle(req, env, path) {
   switch (req.method + ' ' + path) {
     case 'POST ask': {
       const o = await body(), s = String(o.q || '').normalize('NFKC').replace(/\s+/g, ' ').trim(); if (!s || s.length > 500 || !env.AI) throw new No(400, 'bad');
-      const hist = (Array.isArray(o.h) ? o.h : []).slice(-4).filter(x => x && (x.r === 'u' || x.r === 'b') && typeof x.t === 'string').map(x => ({ r: x.r, t: x.t.slice(0, 500) }));
-      await turn(o.d); const I = await book(env, new URL(req.url).origin), ar = /[\u0600-\u06ff]/.test(s) || (o.l === 'ar' && !/[a-z]{3}/i.test(s)), g = ground(I, s, hist, now), msgs = prompt(I, g, s, hist, ar);
+      const hist = (Array.isArray(o.h) ? o.h : []).slice(-4).filter(x => x && (x.r === 'u' || x.r === 'b') && typeof x.t === 'string').map(x => ({ r: x.r, t: x.t.slice(0, 900) }));
+      await turn(o.d); const I = await book(env, new URL(req.url).origin), ar = /[\u0600-\u06ff]/.test(s) || (o.l === 'ar' && !/[a-z]{3}/i.test(s)), g = ground(I, s, hist, now, ar);
       const now0 = direct(I, g, s, ar); if (now0) return [200, now0];
+      g.F.push(...await look(I, wants(g, s, ar), fetch)); const msgs = prompt(I, g, s, hist, ar);
       /* a second model starts if the first is slow or fails; whichever answers first is used */
       let raw = '', by = '', full = false; const run = async (m, ms) => { try { const t = await think(env, m, msgs, false, ms); return { t, m } } catch (e) { console.error('bot', m, String(e?.message).slice(0, 200)); if (spent(e)) full = true; throw e } };
       try { const one = run(MIND[0], 32000), late = new Promise((ok, no) => { const t = setTimeout(() => ok(), 11000); one.then(() => { clearTimeout(t); no(Error('not needed')) }, () => { clearTimeout(t); full ? no(Error('full')) : ok() }) }); const w = await Promise.any([one, late.then(() => run(MIND[1], 22000))]); raw = w.t; by = w.m } catch (e) { }
       if (!raw) throw new No(503, full ? 'full' : 'down');
-      let r = tidy(raw, g), bad = g.strict ? strange(r.t, g, s, hist) : [];
-      if (bad.length) { // say which figures have no source, and ask once more
-        try { const again = tidy(await think(env, by, [...msgs, { role: 'assistant', content: raw }, { role: 'user', content: `These figures are not in FACTS: ${bad.join(' ; ')}. Write the answer again using only figures copied from FACTS, or say Brief does not have it. Keep the USED line.` }], true), g); const b = strange(again.t, g, s, hist); if (again.t && !b.length) { r = again; bad = [] } } catch (e) { console.error('bot again', String(e?.message).slice(0, 200)) }
-        if (bad.length) { const p = plainFacts(I, g, ar); if (p) r = { t: p, src: [g.ys.length ? ['stock', g.ys[0]] : ['page', 'market']] }; else throw new No(503, 'down') }
+      /* the sums are worked out here; a figure about the market that has no source is asked about once, then its line is left out */
+      const check = x => { const r = tidy(x, g), w = work(r.t); r.t = w.t; return { r, fail: w.fail, bad: g.strict ? strange(r.t, g, s, hist, w.made) : [] } };
+      let { r, bad, fail } = check(raw);
+      if (bad.length || fail.length) {
+        try { const a = check(await think(env, by, [...msgs, { role: 'assistant', content: raw }, { role: 'user', content: `${bad.length ? `These figures are not in FACTS: ${bad.join(' ; ')}. ` : ''}${fail.length ? `These sums cannot be read: ${fail.join(' ; ')}. Inside [[ ]] use only digits, + - * / ^ ( ). ` : ''}Write the whole answer again, just as complete, using only figures copied from FACTS or worked out in [[ ]]. Keep the NEXT and USED lines.` }], true)); if (a.r.t && a.bad.length + a.fail.length < bad.length + fail.length) ({ r, bad, fail } = a) } catch (e) { console.error('bot again', String(e?.message).slice(0, 200)) }
+        if (bad.length) r.t = prune(r.t, bad); r.t = r.t.split('\n').filter(l => !l.includes('[[')).join('\n').trim();
+        if (r.t.length < 60) { const p = plainFacts(I, g, ar); if (p) r = { t: p, src: [g.ys.length ? ['stock', g.ys[0]] : ['page', 'market']], next: [] }; else throw new No(503, 'down') }
       }
-      if (!r.t) throw new No(503, 'down'); r.t = polish(r.t, g); if (!r.src.length && g.ys.length) r.src = g.ys.map(y => ['stock', y]); return [200, r];
+      r.t = polish(r.t, g); if (!r.src.length && g.ys.length) r.src = g.ys.map(y => ['stock', y]); r.mood = mood(I, g); return [200, r];
     }
     case 'POST hear': { // a few seconds of speech in, its words out; the sound is not kept
       const len = +(req.headers.get('content-length') || 0), u = new URL(req.url).searchParams; if (len > 1100000 || !env.AI) throw new No(413, 'big'); const b = new Uint8Array(await req.arrayBuffer());
