@@ -1,6 +1,7 @@
 /* Brief accounts. Runs only for /api/* (see _routes.json); the app itself is plain files.
    The phone turns the password into two keys (600,000 rounds of PBKDF2). One proves who you are and is what arrives here,
    where only a salted hash of it is kept. The other never leaves the phone: it locks the portfolio, so what is stored cannot be read here. */
+import { learn, ground, prompt, strange, tidy, plainFacts, direct, polish } from './bot.mjs';
 const DAY = 864e5, KEEP = 180 * DAY, MAX = 200000;
 const ORIGINS = ['https://brief-iq.pages.dev', 'https://appassets.androidplatform.net', 'https://powergenerationmur.github.io'];
 const B64 = n => new RegExp(`^[A-Za-z0-9_-]{${n}}$`), KEY = B64(43), WRAP = B64(80), BLOB = /^[A-Za-z0-9_-]+$/;
@@ -10,6 +11,21 @@ const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0 };
 const nameOf = s => typeof s === 'string' ? s.normalize('NFKC').trim() : '', okName = s => /^[\p{L}\p{M}\p{N}_.-]{3,24}$/u.test(s) && /\p{L}/u.test(s);
 class No extends Error { constructor(status, e, more) { super(e); this.status = status; this.body = { e, ...more } } }
+
+/* Brief Bot. Workers AI answers on Cloudflare's own computers, keeps nothing and learns nothing from what it is sent.
+   We do not keep the questions either: only a count for the day, against a code made from the address. */
+const MIND = ['@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-120b'], EAR = '@cf/openai/whisper-large-v3-turbo';
+let BOOK = null; // the facts, kept in memory for ten minutes
+async function book(env, origin) {
+  if (BOOK && Date.now() - BOOK.at < 6e5) return BOOK.i; const g = async f => { const r = await env.ASSETS.fetch(new Request(origin + '/' + f)); if (!r.ok) throw Error(f + ' ' + r.status); return r.json() };
+  const [k, d] = await Promise.all([g('bot.json'), g('data.json')]); BOOK = { at: Date.now(), i: learn(k, d) }; return BOOK.i;
+}
+const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Error('too slow')), ms) })]).finally(() => clearTimeout(t)) };
+async function think(env, m, messages, cold, ms = 13000) {
+  const r = await within(env.AI.run(m, { messages, max_completion_tokens: 900, temperature: cold ? 0 : .2, chat_template_kwargs: { enable_thinking: false }, ...(m.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}) }), ms);
+  const t = r?.choices?.[0]?.message?.content ?? r?.response ?? ''; if (!String(t).trim()) throw Error('empty answer'); return String(t);
+}
+const spent = e => /neurons|allocation|4006|daily free/i.test(String(e?.message || e));
 
 async function handle(req, env, path) {
   const db = env.DB, now = Date.now(), q = (s, ...v) => db.prepare(s).bind(...v);
@@ -40,7 +56,37 @@ async function handle(req, env, path) {
     if (!u || !same(h, u[col])) { await note(here, who, ip); throw new No(401, 'no') } return u;
   };
 
+  /* a fair share for each phone, a wider one for each address (many phones in Iraq share one), and one for everybody */
+  const turn = async d => {
+    const who = 'd:' + (await sha(Math.floor(now / DAY) + String(d || '').slice(0, 40))).slice(0, 24), at = 'a' + ip, r = await q('SELECT (SELECT count(*) FROM tries WHERE k=?) d,(SELECT count(*) FROM tries WHERE k=? AND at>?) m,(SELECT count(*) FROM tries WHERE k=?) a', who, at, now - 6e4, at).first();
+    if (r.m >= 20 || r.a >= 400) throw new No(429, 'slow'); if (r.d >= 60) throw new No(429, 'enough'); await note(who, at);
+  };
+
   switch (req.method + ' ' + path) {
+    case 'POST ask': {
+      const o = await body(), s = String(o.q || '').normalize('NFKC').replace(/\s+/g, ' ').trim(); if (!s || s.length > 500 || !env.AI) throw new No(400, 'bad');
+      const hist = (Array.isArray(o.h) ? o.h : []).slice(-4).filter(x => x && (x.r === 'u' || x.r === 'b') && typeof x.t === 'string').map(x => ({ r: x.r, t: x.t.slice(0, 500) }));
+      await turn(o.d); const I = await book(env, new URL(req.url).origin), ar = /[\u0600-\u06ff]/.test(s) || (o.l === 'ar' && !/[a-z]{3}/i.test(s)), g = ground(I, s, hist, now), msgs = prompt(I, g, s, hist, ar);
+      const now0 = direct(I, g, s, ar); if (now0) return [200, now0];
+      /* a second model starts if the first is slow or fails; whichever answers first is used */
+      let raw = '', by = '', full = false; const run = async (m, ms) => { try { const t = await think(env, m, msgs, false, ms); return { t, m } } catch (e) { console.error('bot', m, String(e?.message).slice(0, 200)); if (spent(e)) full = true; throw e } };
+      try { const one = run(MIND[0], 32000), late = new Promise((ok, no) => { const t = setTimeout(() => ok(), 11000); one.then(() => { clearTimeout(t); no(Error('not needed')) }, () => { clearTimeout(t); full ? no(Error('full')) : ok() }) }); const w = await Promise.any([one, late.then(() => run(MIND[1], 22000))]); raw = w.t; by = w.m } catch (e) { }
+      if (!raw) throw new No(503, full ? 'full' : 'down');
+      let r = tidy(raw, g), bad = g.strict ? strange(r.t, g, s, hist) : [];
+      if (bad.length) { // say which figures have no source, and ask once more
+        try { const again = tidy(await think(env, by, [...msgs, { role: 'assistant', content: raw }, { role: 'user', content: `These figures are not in FACTS: ${bad.join(' ; ')}. Write the answer again using only figures copied from FACTS, or say Brief does not have it. Keep the USED line.` }], true), g); const b = strange(again.t, g, s, hist); if (again.t && !b.length) { r = again; bad = [] } } catch (e) { console.error('bot again', String(e?.message).slice(0, 200)) }
+        if (bad.length) { const p = plainFacts(I, g, ar); if (p) r = { t: p, src: [g.ys.length ? ['stock', g.ys[0]] : ['page', 'market']] }; else throw new No(503, 'down') }
+      }
+      if (!r.t) throw new No(503, 'down'); r.t = polish(r.t, g); if (!r.src.length && g.ys.length) r.src = g.ys.map(y => ['stock', y]); return [200, r];
+    }
+    case 'POST hear': { // a few seconds of speech in, its words out; the sound is not kept
+      const len = +(req.headers.get('content-length') || 0), u = new URL(req.url).searchParams; if (len > 1100000 || !env.AI) throw new No(413, 'big'); const b = new Uint8Array(await req.arrayBuffer());
+      if (b.length < 4000 || b.length > 1100000 || String.fromCharCode(...b.slice(0, 4)) !== 'RIFF') throw new No(400, 'bad'); await turn(u.get('d'));
+      let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+      const ar = u.get('l') !== 'en'; let r; try { r = await within(env.AI.run(EAR, { audio: btoa(s), task: 'transcribe', ...(ar ? { language: 'ar' } : {}), vad_filter: true, condition_on_previous_text: false, initial_prompt: ar ? 'سؤال عن سوق العراق للأوراق المالية: شكد سعر سهم آسياسيل، أمواج، مصرف بغداد، مصرف المنصور، بغداد للمشروبات، شنو السيولة، شلون أشتري سهم، الوسيط، العمولة، المؤشر، الدولار.' : 'A question about the Iraq Stock Exchange: Asiacell, Amwaj, Bank of Baghdad, share price, dividend, broker, index, dinar.' }), 25000) }
+      catch (e) { console.error('ear', String(e?.message).slice(0, 200)); throw new No(503, spent(e) ? 'full' : 'down') }
+      const t = String(r?.text || '').replace(/\s+/g, ' ').trim(); return [200, { t: /نانسي قنقر|اشتركوا في القناة|شكرا للمشاهدة|thanks for watching/i.test(t) ? '' : t.slice(0, 500) }];
+    }
     case 'POST join': {
       const o = await body(), show = nameOf(o.n), n = show.toLowerCase(); need(o, { a: KEY, ra: KEY, k: WRAP, rk: WRAP }); if (!okName(show)) throw new No(400, 'name');
       if (await count('j' + ip, 36e5) >= 60) throw new No(429, 'slow');

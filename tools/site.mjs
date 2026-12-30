@@ -32,4 +32,6 @@ for (const [path, file] of [['', 'index.html'], ['data.json', 'data.json'], ['ge
 }
 // The accounts service must answer, and must refuse someone who is not signed in. wrangler.toml joins its database.
 for (let i = 0, r; ; i++) { r = await fetch(base + 'api/data', { headers: { authorization: 'Bearer ' + '0'.repeat(64) } }).catch(() => null); const good = r?.status === 401 && (await r.json()).e === 'out'; if (good || i > 8) { console.log(good ? 'ok  ' : 'BAD ', 'api', r?.status); if (!good) bad++; break } await new Promise(x => setTimeout(x, 8000)) }
+// Brief Bot must answer. This question is answered from the data alone, so it uses none of the free AI allowance.
+for (let i = 0, r, t; ; i++) { r = await fetch(base + 'api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: 'bank prices', h: [], l: 'en', d: 'release-check' }) }).catch(() => null); t = r?.ok ? (await r.json()).t || '' : ''; const good = /Bank of Baghdad: \d/.test(t); if (good || i > 5) { console.log(good ? 'ok  ' : 'BAD ', 'bot', r?.status); if (!good) bad++; break } await new Promise(x => setTimeout(x, 8000)) }
 process.exit(bad ? 1 : 0);

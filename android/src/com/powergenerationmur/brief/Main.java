@@ -1,17 +1,20 @@
 package com.powergenerationmur.brief;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -28,10 +31,11 @@ import java.io.OutputStream;
 public class Main extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/";
-    private static final int PICK = 1, SAVE = 2;
+    private static final int PICK = 1, SAVE = 2, MIC = 3;
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private String saving;
+    private PermissionRequest hearing;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -140,6 +144,31 @@ public class Main extends Activity {
     }
 
     private class Chrome extends WebChromeClient {
+        /* the microphone alone, and only for the page inside the app; the phone asks the reader the first time */
+        @Override
+        public void onPermissionRequest(final PermissionRequest r) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    String[] w = r.getResources();
+                    if (!HOST.equals(r.getOrigin().getHost()) || w.length != 1 || !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(w[0])) {
+                        r.deny();
+                    } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        r.grant(w);
+                    } else {
+                        if (hearing != null) hearing.deny();
+                        hearing = r;
+                        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIC);
+                    }
+                }
+            });
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest r) {
+            if (r == hearing) hearing = null;
+        }
+
         @Override
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (picking != null) picking.onReceiveValue(null);
@@ -153,6 +182,14 @@ public class Main extends Activity {
             }
             return true;
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] got) {
+        if (code != MIC || hearing == null) return;
+        if (got.length > 0 && got[0] == PackageManager.PERMISSION_GRANTED) hearing.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        else hearing.deny();
+        hearing = null;
     }
 
     @Override
