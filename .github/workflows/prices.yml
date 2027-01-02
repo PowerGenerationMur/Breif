@@ -28,8 +28,9 @@ jobs:
       - if: inputs.check
         run: cd tools && python titles.py && mv pdfs ..
       - if: inputs.check
-        uses: actions/upload-artifact@v4
-        with: { name: pdfs, path: pdfs/, retention-days: 3 }
+        run: |
+          git config user.name brief-prices; git config user.email brief-prices@users.noreply.github.com
+          git checkout --orphan tmp-bulletins && git rm -rqf --cached . && git add pdfs && git commit -qm "Temporary test bulletins" && git push -f origin tmp-bulletins
       - if: ${{ !inputs.check }}
         run: python tools/oil.py
       - if: ${{ !inputs.check }}
