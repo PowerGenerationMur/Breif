@@ -21,6 +21,7 @@ for (const lang of ['ar', 'en']) {
   const pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push('error: ' + e.message));
   pg.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()) });
+  pg.on('request', q => { if (/\.json/.test(q.url())) console.log('    fetch', q.url()) });
   pg.on('requestfailed', q => errs.push('request failed: ' + q.url() + ' ' + (q.failure() || {}).errorText));
   await pg.exposeFunction('cspHit', v => errs.push('blocked by the security policy: ' + v));
   await pg.addInitScript(() => document.addEventListener('securitypolicyviolation', e => window.cspHit(e.violatedDirective + ' ' + e.blockedURI)));
@@ -34,7 +35,7 @@ for (const lang of ['ar', 'en']) {
     if (bot) { errs.push(h + ': Brief Bot shows'); }
     const text = await pg.evaluate(() => document.body.innerText);
     if (/Brief Bot/.test(text)) errs.push(h + ': the words Brief Bot are on the page');
-    if (h.startsWith('stock-')) console.log('   ', h, (await pg.evaluate(() => [...document.querySelectorAll('#app .nt')].map(e => e.innerText).join(' | '))).slice(0, 600));
+    if (h.startsWith('stock-')) console.log('   ', h, (await pg.evaluate(() => document.getElementById('app').innerText)).replace(/\s+/g, ' ').slice(0, 900));
     await pg.screenshot({ path: `shots/${lang}-${h}.png`, fullPage: true });
     console.log(lang, h, 'ok');
   }
