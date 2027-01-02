@@ -33,7 +33,6 @@ jobs:
           node tools/site.mjs folder
           npm i --no-save --no-package-lock playwright@1.63.0
           CHANNEL=chrome node tools/smoke.mjs
-          git push origin --delete tmp-shots || true
       - if: ${{ !inputs.check }}
         run: python tools/update.py
       - if: ${{ always() && !inputs.check }}

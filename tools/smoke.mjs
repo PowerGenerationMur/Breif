@@ -34,7 +34,7 @@ for (const lang of ['ar', 'en']) {
     if (bot) { errs.push(h + ': Brief Bot shows'); }
     const text = await pg.evaluate(() => document.body.innerText);
     if (/Brief Bot/.test(text)) errs.push(h + ': the words Brief Bot are on the page');
-    if (h.startsWith('stock-')) console.log('   ', (await pg.evaluate(() => [...document.querySelectorAll('.nt')].map(e => e.innerText).join(' | '))).slice(0, 400));
+    if (h.startsWith('stock-')) console.log('   ', h, (await pg.evaluate(() => [...document.querySelectorAll('#app .nt')].map(e => e.innerText).join(' | '))).slice(0, 600));
     await pg.screenshot({ path: `shots/${lang}-${h}.png`, fullPage: true });
     console.log(lang, h, 'ok');
   }
