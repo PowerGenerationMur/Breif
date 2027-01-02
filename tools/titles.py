@@ -1,10 +1,8 @@
-"""Prints the title words of each market in the last few daily bulletins, to see how the Commission names them."""
-import update as u
+"""Temporary: saves the daily bulletins since 13 December 2026, to test the reader on real files."""
+import pathlib, update as u
+out = pathlib.Path("pdfs"); out.mkdir(exist_ok=True)
 html = u.get(u.LIST).decode("utf-8", "replace").replace("\\/", "/")
-for up, path in sorted({(f"{m[2]}-{m[3]}-{m[4]}", m[1]) for m in u.LINK.finditer(html)})[-3:]:
-    parts = u.split(u.lines(u.bulletin(path)))
-    print(up, len(parts), "markets")
-    for day, title, rows in parts:
-        print("  ", day, "|", " ".join(title)[:300], "| rows", len(rows))
-        for r in rows[:6]:
-            print("       ", " ".join(t for _, t in r)[:200])
+for up, path in sorted({(f"{m[2]}-{m[3]}-{m[4]}", m[1]) for m in u.LINK.finditer(html)}):
+    if up >= "2026-12-13":
+        (out / f"{up}-{path.rsplit('/', 1)[1]}").write_bytes(u.bulletin(path))
+        print("saved", up, path)

@@ -26,7 +26,10 @@ jobs:
           python-version: "3.12"
       - run: pip install pdfplumber==0.11.4 xlrd==2.0.1
       - if: inputs.check
-        run: python tools/titles.py
+        run: cd tools && python titles.py && mv pdfs ..
+      - if: inputs.check
+        uses: actions/upload-artifact@v4
+        with: { name: pdfs, path: pdfs/, retention-days: 3 }
       - if: ${{ !inputs.check }}
         run: python tools/oil.py
       - if: ${{ !inputs.check }}
