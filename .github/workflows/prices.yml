@@ -31,9 +31,10 @@ jobs:
         run: |
           node tools/site.mjs folder
           npm i --no-save --no-package-lock playwright@1.63.0
+          node tools/test_portfolio.mjs || echo PORTFOLIO FAILED
           CHANNEL=chrome node tools/smoke.mjs || echo SMOKE FAILED
           git config user.name brief-prices; git config user.email brief-prices@users.noreply.github.com
-          git push origin --delete tmp-bulletins || true
+          git push origin --delete tmp-shots || true
           git checkout --orphan tmp-shots && git rm -rqf --cached . && git add -f shots && git commit -qm "Temporary test pictures" && git push -f origin tmp-shots
       - if: ${{ !inputs.check }}
         run: python tools/oil.py

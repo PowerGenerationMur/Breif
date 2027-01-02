@@ -21,6 +21,9 @@ for (const lang of ['ar', 'en']) {
   const pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push('error: ' + e.message));
   pg.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()) });
+  pg.on('requestfailed', q => errs.push('request failed: ' + q.url() + ' ' + (q.failure() || {}).errorText));
+  await pg.exposeFunction('cspHit', v => errs.push('blocked by the security policy: ' + v));
+  await pg.addInitScript(() => document.addEventListener('securitypolicyviolation', e => window.cspHit(e.violatedDirective + ' ' + e.blockedURI)));
   await pg.goto('http://localhost:8788/', { waitUntil: 'load' });
   await pg.waitForTimeout(2500);
   for (const x of ['button:has-text("أكمل بلا حساب")', 'button:has-text("Continue without")']) { const e = pg.locator(x); if (await e.count()) await e.first().click().catch(() => { }) }
@@ -34,7 +37,7 @@ for (const lang of ['ar', 'en']) {
     await pg.screenshot({ path: `shots/${lang}-${h}.png`, fullPage: true });
     console.log(lang, h, 'ok');
   }
-  for (const e of errs.filter(e => !/iraqsm\.com|api\/|Failed to load resource: the server responded with a status of 404/.test(e))) { console.log('BAD', lang, e); bad++ }
+  for (const e of errs.filter(e => !/api\/|status of 404|Failed to load resource: net::ERR_FAILED/.test(e))) { console.log('BAD', lang, e); bad++ }
   await ctx.close();
 }
 await b.close(); srv.close(); process.exit(bad ? 1 : 0);
