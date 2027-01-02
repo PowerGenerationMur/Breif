@@ -29,6 +29,7 @@ jobs:
         run: python tools/check.py || echo CHECK FAILED
       - if: inputs.check
         run: |
+          python tools/fx.py
           node tools/site.mjs folder
           npm i --no-save --no-package-lock playwright@1.63.0
           node tools/test_portfolio.mjs || echo PORTFOLIO FAILED
@@ -37,7 +38,7 @@ jobs:
           git push origin --delete tmp-shots || true
           git checkout --orphan tmp-shots && git rm -rqf --cached . && git add -f shots && git commit -qm "Temporary test pictures" && git push -f origin tmp-shots
       - if: ${{ !inputs.check }}
-        run: python tools/oil.py
+        run: python tools/fx.py
       - if: ${{ !inputs.check }}
         run: python tools/update.py
       - if: ${{ always() && !inputs.check }}

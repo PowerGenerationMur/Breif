@@ -37,7 +37,7 @@ for (const lang of ['ar', 'en']) {
     await pg.screenshot({ path: `shots/${lang}-${h}.png`, fullPage: true });
     console.log(lang, h, 'ok');
   }
-  for (const e of errs.filter(e => !/api\/|status of 404|Failed to load resource: net::ERR_FAILED/.test(e))) { console.log('BAD', lang, e); bad++ }
+  for (const e of errs.filter(e => !/api\/|status of 404/.test(e))) { console.log('BAD', lang, e); bad++ }
   await ctx.close();
 }
 await b.close(); srv.close(); process.exit(bad ? 1 : 0);

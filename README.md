@@ -16,11 +16,21 @@ Android app: [Brief.apk](https://brief-iq.pages.dev/Brief.apk), Android 7 or new
 |---|---|
 | `index.html`, `f/`, `icon.png` | The whole app, its fonts and its icon. `index.html` is minified |
 | `site/_worker.js`, `tools/schema.sql`, `wrangler.toml` | The accounts service, its tables, and the name of its database |
+| `site/_headers` | Security headers, including the policy that says where the page may load from and send to |
+| `tools/test_portfolio.mjs`, `tools/smoke.mjs` | Tests: the portfolio sums, and every page opened in Chrome with the real headers |
 | `data.json` | Prices. `.github/workflows/prices.yml` runs `tools/update.py` after every session and adds the new bulletin. To compare what we hold with the bulletins again, run the action by hand and tick *check* |
 | `new.json` | Made on every deploy: the last three sessions alone, about 2 KB, so a phone does not download all the prices again |
 | `sw.js` | Lets the site open offline |
 | `Brief.apk`, `android/` | The same page inside a small Android app, and its source |
 | `docs/broker-link.md` | What a broker would provide for a direct link |
+
+### What data.json holds
+
+- `ix`: one row a session: date, ISX60, ISX15, then the **regular market's** value, trades and companies traded, then the same three for all four markets together (regular, second, not disclosed, unlisted). The app shows the regular market's, as the Commission and the exchange report a session. Rows before 13 December 2026 came from IQWealth and have only the first six numbers.
+- `day`: rose, fell and unchanged in the regular market.
+- `px`: for each share, its sessions: date, close, value, shares, previous close as printed, and its market (0 regular, 1 second, 2 not disclosed). A value or share count of 0 means the bulletin did not print it: the bulletin lists only the most traded.
+
+The first daily run after this change reads the bulletins of the sessions stored in the old form again and adds the missing figures; a close it cannot confirm changes nothing.
 
 GitHub runs the daily update free for a public repository. To run it by hand: Actions, Daily prices, Run workflow. GitHub pauses scheduled runs after 60 days with no commits; the daily commits normally prevent that.
 
@@ -65,6 +75,11 @@ Brief does not execute trades, hold money or give advice. Ask a lawyer whether y
 
 1. Use your own domain. Ad networks commonly refuse shared addresses such as `github.io`, and GitHub Pages is not meant for commercial sites.
 2. Apply to AdSense with that domain. Put the `ads.txt` file that Google gives you at the root of the domain.
-3. In `index.html`, find `const ADS` and paste the publisher id and the three slot ids. The spaces are already there on the lines between sections, reading "Ads. Will be here..." and away from every buy, sell and answer button, and the Privacy page switches to its ads wording by itself.
-4. For visitors from Europe and the UK, turn on Google's consent message in AdSense under Privacy and messaging.
-5. The Android app never shows these web ads, because Google requires its own app setup for them: AdMob, or the WebView API for Ads.
+3. Widen the security policy in `site/_headers` for Google's ad addresses (script-src, img-src, frame-src and connect-src: pagead2.googlesyndication.com, googleads.g.doubleclick.net, tpc.googlesyndication.com, www.google.com), or the ads will be blocked.
+4. In `index.html`, find `const ADS` and paste the publisher id and the three slot ids. The spaces are already there on the lines between sections, reading "Ads. Will be here..." and away from every buy, sell and answer button, and the Privacy page switches to its ads wording by itself.
+5. For visitors from Europe and the UK, turn on Google's consent message in AdSense under Privacy and messaging.
+6. The Android app never shows these web ads, because Google requires its own app setup for them: AdMob, or the WebView API for Ads.
+
+## Brief Bot
+
+Switched off in 8.10.0. The button is hidden, and the server's `/api/ask` answers older Android apps with one line saying it is off, without using Workers AI. The Android app in this repository needs building again (`android/build.sh`, same signing key) for it to disappear there too.

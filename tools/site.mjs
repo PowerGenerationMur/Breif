@@ -9,7 +9,7 @@ for (const f of ['index.html', 'sw.js', 'data.json', 'Brief.apk', 'icon.png', 'f
   const d = JSON.parse(readFileSync('data.json')), ses = d.ses.slice(-4), fresh = ses.slice(1), rows = a => a.filter(r => fresh.includes(r[0])), px = {}, co = {}, day = {};
   for (const y in d.px) { const r = rows(d.px[y]); if (r.length) { px[y] = r; if (fresh.includes(d.px[y][0][0]) && d.co[y]) co[y] = d.co[y] } }
   for (const s of fresh) if (d.day[s]) day[s] = d.day[s];
-  writeFileSync(OUT + '/new.json', JSON.stringify({ ses, ix: rows(d.ix), px, co, day }));
+  writeFileSync(OUT + '/new.json', JSON.stringify({ ses, ix: rows(d.ix), px, co, day, mk: d.mk }));
 }
 if (process.argv[2] === 'folder') process.exit();
 if (!token) { console.log('::notice::The secret CLOUDFLARE_API_TOKEN is missing, so there is nothing to do yet.'); process.exit() }
