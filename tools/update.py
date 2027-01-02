@@ -8,6 +8,10 @@ Every number must prove itself before it is stored:
   the totals      the figure at the head of each market == the one at the foot of its table
 A bulletin that fails adds nothing. If a session is missing, the gap is marked, so the app never calls
 a two-session move a daily one.
+
+Each bulletin holds four markets: the regular market, the second market, companies that have not disclosed,
+and unlisted (OTC) companies. The session's headline figures are the regular market's alone, as the Commission
+and the exchange report them; the totals of all four are kept beside them. Every price row says its market.
 """
 import datetime, io, json, pathlib, re, sys, time, unicodedata, urllib.request
 
@@ -25,6 +29,16 @@ SHARES, VALUE = ["ةلوادتملا", "مهسلاا"], ["لوادتلا", "ةم
 TRADED, TRADES = ["ةلوادتملا", "تاكرشلا"], ["تاقفصلا"]
 MOVES = ["ةعفترملا"], ["ةضفخنملا"], ["هرقتسملا"]
 SUM = ["يلكلا", "عومجم"]
+# which market a part of the bulletin is, from the words of its title: 0 regular, 1 second, 2 not disclosed, 3 unlisted (OTC)
+KINDS = ((3, "OTC"), (2, "ةحصفملا"), (1, "يناثلا"), (0, "ماظنلا"))
+
+
+def kind(title):
+    t = "".join(title).replace("\u0640", "")
+    for k, w in KINDS:
+        if w in t:
+            return k
+    raise ValueError("a market the reader does not know: " + " ".join(title)[:80])
 
 
 def get(url):
@@ -170,22 +184,27 @@ def add(d, day, parts):
     """adds one session, or raises ValueError and leaves d as it was"""
     if len(parts) < 3 or any(p[0] != day for p in parts):
         raise ValueError("not three markets of one day")
+    kinds = [kind(p[1]) for p in parts]
+    if kinds[0] != 0 or kinds.count(0) != 1:
+        raise ValueError("the regular market is not the first, or not alone")
     (opened, ix), (_, ix15) = index(parts[0][2])
     prev, follows = d["ses"][-1], abs(opened - d["ix"][-1][1]) < 0.011
     eve = str(datetime.date.fromisoformat(day) - datetime.timedelta(1))
     if not follows and eve <= prev:
         raise ValueError(f"opened at {opened} but we stored a close of {d['ix'][-1][1]}")
-    new, val, trades, traded, moves = {}, 0, 0, 0, [0, 0, 0]
-    for _, title, rows in parts:
+    new, val, trades, traded, main = {}, 0, 0, 0, None
+    for (_, title, rows), k in zip(parts, kinds):
         price, col, seen, tot = market(rows)
         if None in (tot["v"], tot["n"]):
             raise ValueError("a total is missing")
         val, trades = val + tot["v"], trades + tot["n"]
-        if any("OTC" in t for t in title):
-            continue  # companies that are not listed on the exchange: in the session's totals only
+        if k == 3:
+            continue  # companies that are not listed on the exchange: in the totals of all markets only
         if tot["t"] is None or None in tot["m"] or sum(tot["m"]) != tot["t"]:
             raise ValueError("rose, fell and unchanged do not add up to the companies traded")
-        traded, moves = traded + tot["t"], [a + b for a, b in zip(moves, tot["m"])]
+        traded += tot["t"]
+        if k == 0:
+            main = tot
         for y, cs in seen.items():
             if len(cs) > 1 or y in new:
                 raise ValueError(f"{y}: two different closes")
@@ -193,7 +212,7 @@ def add(d, day, parts):
             h = d["px"].get(y)
             if follows and was and h and h[-1][0] == prev and abs(h[-1][1] - was) > 1e-9:
                 raise ValueError(f"{y}: previous close {was} but we stored {h[-1][1]}")
-            new[y] = [day, c, int(col.get(y, {}).get("v", 0)), int(col.get(y, {}).get("q", 0)), was]
+            new[y] = [day, c, int(col.get(y, {}).get("v", 0)), int(col.get(y, {}).get("q", 0)), was, k]
     if len(new) < 6:
         raise ValueError(f"only {len(new)} stocks")
     if not follows:
@@ -201,9 +220,61 @@ def add(d, day, parts):
     for y, r in new.items():
         d["px"][y] = (d["px"].get(y, []) + [r])[-KEEP:]
     d["ses"] = (d["ses"] + [day])[-KEEP:]
-    d["ix"] = (d["ix"] + [[day, ix, ix15, round(val), int(trades), int(traded)]])[-250:]
-    d.setdefault("day", {})[day] = [int(m) for m in moves]
+    # the regular market's value, trades and companies traded, then the same for all markets
+    d["ix"] = (d["ix"] + [[day, ix, ix15, round(main["v"]), int(main["n"]), int(main["t"]), round(val), int(trades), int(traded)]])[-250:]
+    d.setdefault("day", {})[day] = [int(m) for m in main["m"]]
     d["day"] = {k: v for k, v in d["day"].items() if k in d["ses"]}
+
+
+def upgrade(d, found, trouble):
+    """Sessions stored before the markets were told apart get the regular market's figures and each price its market,
+    read again from their own bulletins. A stored close that the bulletin does not confirm stops it. Returns how many."""
+    listed = {up for up, _ in found}
+    old = [r[0] for r in d["ix"] if len(r) < 9 and r[0] >= min(listed)]
+    if not old:
+        return 0
+    have = {}
+    for up, path in found:
+        if old[0] <= up <= old[-1]:
+            try:
+                parts = split(lines(bulletin(path)))
+            except Exception as e:
+                trouble.append(f"upgrade {up}: {e}")
+                continue
+            if parts and parts[0][0] in old:
+                have[parts[0][0]] = parts
+    done = 0
+    for day in old:
+        if day not in have:
+            continue
+        days = [r[0] for r in d["ix"]]
+        j = days.index(day)
+        if j < 1:
+            continue
+        prev, kept = days[j - 1], day in d["ses"]  # a session older than the prices we keep has only its index row
+        t = {"ses": [x for x in d["ses"] if x <= prev] or [prev], "ix": d["ix"][:j], "px": {k: h for k, v in d["px"].items() if (h := [r for r in v if r[0] <= prev])}, "day": {}}
+        try:
+            add(t, day, have[day])
+        except ValueError as e:
+            trouble.append(f"upgrade {day}: {e}")
+            continue
+        got = {k: v[-1] for k, v in t["px"].items() if v[-1][0] == day} if kept else {}
+        held = {k: r for k, v in d["px"].items() for r in v if r[0] == day}
+        if set(got) != set(held) or any(got[k][:5] != held[k][:5] for k in got):
+            trouble.append(f"upgrade {day}: the bulletin no longer gives the prices we hold, so nothing changed")
+            continue
+        for k, v in d["px"].items():
+            for r in v:
+                if r[0] == day:
+                    r[5:] = [got[k][5]]
+        row = next(r for r in t["ix"] if r[0] == day)
+        for j, r in enumerate(d["ix"]):
+            if r[0] == day:
+                d["ix"][j] = row
+        if kept:
+            d["day"][day] = t["day"][day]
+        done += 1
+    return done
 
 
 def main():
@@ -213,6 +284,9 @@ def main():
     if not found:
         sys.exit("::error::No bulletin links on the page. Its layout may have changed.")
     today, trouble, ready = datetime.date.today(), [], {}
+    upgraded = upgrade(d, found, trouble)
+    if upgraded:
+        print("sessions told apart by market:", upgraded)
     for up, path in found:
         if up < d["ses"][-1]:
             continue
@@ -233,7 +307,7 @@ def main():
             done += 1
         except ValueError as e:
             trouble.append(f"{day}: {e}")
-    if done:
+    if done or upgraded:
         FILE.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
     print("sessions added:", done, "| latest:", d["ses"][-1])
     if (today - datetime.date.fromisoformat(d["ses"][-1])).days > 10:

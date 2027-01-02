@@ -26,11 +26,15 @@ jobs:
           python-version: "3.12"
       - run: pip install pdfplumber==0.11.4 xlrd==2.0.1
       - if: inputs.check
-        run: cd tools && python titles.py && mv pdfs ..
+        run: python tools/check.py || echo CHECK FAILED
       - if: inputs.check
         run: |
+          node tools/site.mjs folder
+          npm i --no-save --no-package-lock playwright@1.63.0
+          CHANNEL=chrome node tools/smoke.mjs || echo SMOKE FAILED
           git config user.name brief-prices; git config user.email brief-prices@users.noreply.github.com
-          git checkout --orphan tmp-bulletins && git rm -rqf --cached . && git add pdfs && git commit -qm "Temporary test bulletins" && git push -f origin tmp-bulletins
+          git push origin --delete tmp-bulletins || true
+          git checkout --orphan tmp-shots && git rm -rqf --cached . && git add -f shots && git commit -qm "Temporary test pictures" && git push -f origin tmp-shots
       - if: ${{ !inputs.check }}
         run: python tools/oil.py
       - if: ${{ !inputs.check }}

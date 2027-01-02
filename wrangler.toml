@@ -8,6 +8,3 @@ binding = "DB"
 database_name = "brief-iq-users"
 database_id = "a2abcdaa-5e9e-414a-acd8-500e8dd41697"
 
-# Brief Bot: Workers AI, free up to 10,000 neurons a day
-[ai]
-binding = "AI"

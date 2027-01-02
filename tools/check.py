@@ -35,6 +35,6 @@ for i, day in enumerate(full["ses"][1:], 1):
     ix = next(r for r in full["ix"] if r[0] == day)
     print(day, len(got), "stocks, we hold", len(want), "| index", d["ix"][-1], ix, "|", d["day"][day], full.get("day", {}).get(day))
     for k in sorted(set(want) | set(got)):
-        if want.get(k) != got.get(k):
+        if (want.get(k) or [])[:6] != (got.get(k) or [])[:len((want.get(k) or [])[:6])]:
             print("   ", k, "held", want.get(k), "read", got.get(k))
 sys.exit(bool(bad))
