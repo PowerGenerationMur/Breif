@@ -1,4 +1,4 @@
-"""Adds the dollar (parallel market and the Central Bank's rate to banks) and 21-carat gold to data.json, from IQWealth's open files.
+"""Not run for now: IQWealth refuses automated readers (see the README). Adds the dollar (parallel market and the Central Bank's rate to banks) and 21-carat gold to data.json, from IQWealth's open files.
 Their site sends no permission for a browser on another address to read them, so the phone cannot fetch them itself:
 the daily run fetches them here instead. Anything odd changes nothing. Every figure keeps its own date."""
 import datetime, json, pathlib, urllib.request

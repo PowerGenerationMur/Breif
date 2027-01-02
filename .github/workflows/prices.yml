@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: Only compare what we hold with the bulletins, change nothing
+        description: Only compare what we hold with the bulletins and test the app, change nothing
         type: boolean
         default: false
 permissions:
@@ -24,21 +24,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pdfplumber==0.11.4 xlrd==2.0.1
+      - run: pip install pdfplumber==0.11.4
       - if: inputs.check
-        run: python tools/check.py || echo CHECK FAILED
+        run: python tools/check.py
       - if: inputs.check
         run: |
-          python tools/fx.py
+          node tools/test_portfolio.mjs
           node tools/site.mjs folder
           npm i --no-save --no-package-lock playwright@1.63.0
-          node tools/test_portfolio.mjs || echo PORTFOLIO FAILED
-          CHANNEL=chrome node tools/smoke.mjs || echo SMOKE FAILED
-          git config user.name brief-prices; git config user.email brief-prices@users.noreply.github.com
+          CHANNEL=chrome node tools/smoke.mjs
           git push origin --delete tmp-shots || true
-          git checkout --orphan tmp-shots && git rm -rqf --cached . && git add -f shots && git commit -qm "Temporary test pictures" && git push -f origin tmp-shots
-      - if: ${{ !inputs.check }}
-        run: python tools/fx.py
       - if: ${{ !inputs.check }}
         run: python tools/update.py
       - if: ${{ always() && !inputs.check }}
